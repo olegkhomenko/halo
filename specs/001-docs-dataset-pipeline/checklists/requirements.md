@@ -31,7 +31,9 @@
 
 ## Notes
 
-- Validation passed on 2026-12-02. Stories cover collection, grounded rows, judge gates, fresh sites, local lookup, and export.
-- Firecrawl, the command name `generate_fresh_eval.py`, and the `project/raw_crawl/` and `project/artifacts/` locations stay in the spec because they are the competition contract and the repository boundary, not an internal design. No language, library, or trainer change is specified.
-- Row quotas, the 0.8 near-duplicate cutoff, keyword and hybrid ranking, and the writer-model cache are recorded as assumptions so planning can implement them without reopening the outcomes.
+- Validation passed again on 2026-12-02 after the quotation, Ollama, and collection updates. Stories still cover collection, grounded rows, judge gates, fresh sites, local lookup, and export.
+- `gold_quotes` is a list of `{url, quote}` entries: one for a single-page answerable row, at least two from distinct pages for a cross-page row, and an empty list for an abstention. Every quote is at least 40 characters and verbatim in its own page. Every required fact appears in at least one entry.
+- Ollama's root is `https://docs.ollama.com`. The GitHub docs-folder case is gone.
+- Firecrawl `map` and path-filtered `scrape`, `--pilot`, and optional backup sites are collection contracts. They name the competition service and the operator controls, not a language or a trainer change. `generate_fresh_eval.py`, `project/raw_crawl/`, and `project/artifacts/` stay for the same reason.
+- Row quotas, the pilot's 20 rows on vLLM, Stripe, and DuckDB, the 0.8 near-duplicate cutoff, keyword and hybrid ranking, and the writer-model cache are assumptions.
 - Training, rewards, and any Gemma 4 submission are out of scope.
