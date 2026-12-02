@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "halo-frugal/question-record.schema.json",
+  "title": "Halo-Frugal question record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "domain",
+    "site",
+    "split",
+    "question_type",
+    "question",
+    "answer",
+    "required_facts",
+    "gold_urls",
+    "gold_quotes",
+    "is_answerable"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 8,
+      "description": "Stable id. Unique across the dataset."
+    },
+    "domain": { "type": "string", "minLength": 1 },
+    "site": { "type": "string", "minLength": 1 },
+    "split": {
+      "type": "string",
+      "enum": ["train", "val", "test", "fresh"]
+    },
+    "question_type": {
+      "type": "string",
+      "enum": ["exact_parameter", "multi_hop", "troubleshooting", "abstention"]
+    },
+    "question": { "type": "string", "minLength": 20 },
+    "answer": { "type": "string", "minLength": 1 },
+    "required_facts": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 3
+    },
+    "gold_urls": {
+      "type": "array",
+      "items": { "type": "string", "format": "uri" },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "gold_quotes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["url", "quote"],
+        "properties": {
+          "url": { "type": "string", "format": "uri" },
+          "quote": { "type": "string", "minLength": 40 }
+        }
+      }
+    },
+    "is_answerable": { "type": "boolean" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "question_type": { "const": "abstention" } },
+        "required": ["question_type"]
+      },
+      "then": {
+        "properties": {
+          "is_answerable": { "const": false },
+          "required_facts": { "maxItems": 0 },
+          "gold_quotes": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "question_type": { "enum": ["exact_parameter", "troubleshooting"] } },
+        "required": ["question_type"]
+      },
+      "then": {
+        "properties": {
+          "is_answerable": { "const": true },
+          "required_facts": { "minItems": 1 },
+          "gold_quotes": { "minItems": 1, "maxItems": 1 },
+          "gold_urls": { "minItems": 1, "maxItems": 1 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "question_type": { "const": "multi_hop" } },
+        "required": ["question_type"]
+      },
+      "then": {
+        "properties": {
+          "is_answerable": { "const": true },
+          "required_facts": { "minItems": 1 },
+          "gold_quotes": { "minItems": 2 },
+          "gold_urls": { "minItems": 2 }
+        }
+      }
+    }
+  ]
+}
