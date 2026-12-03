@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Build the documentation scraping, cleaning, and domain-stratified dataset pipeline for Halo-Frugal, a token- and tool-call-frugal local developer-docs research agent. The pipeline covers a 7-domain, 28-site matrix, a 10,000-credit collection budget, grounded question records, judge quality gates, a fresh-site generator, a local page index, and a hub export. Training itself is a later feature."
+**Input**: User description: "Build the documentation scraping, cleaning, and domain-stratified dataset pipeline for Halo-Frugal, a token- and tool-call-frugal local developer-docs research agent. The pipeline covers a 7-domain, 28-site matrix, a 10,000-credit collection budget, grounded question records, judge quality gates, a fresh-site generator, a local page index, and a hub export. The public eval is the seven held-out test sites, scored by one programmatic command. A model-decision gate compares Qwen3-4B and Qwen3.5-4B before the full dataset is generated. Training itself is a later feature. The current model line stays provisional until that gate locks it."
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -46,6 +46,7 @@ A teammate turns the cleaned pages of the train, validation, and test sites into
 4. **Given** a cross-page question, **When** the record is checked, **Then** `gold_quotes` has at least two entries from distinct saved pages and the answer uses a fact from more than one of them.
 5. **Given** an unanswerable question, **When** the record is checked, **Then** the answerable flag is false, the required facts are empty, `gold_quotes` is an empty list, the cited pages were examined, and the distinctive fact the question asks for does not appear in that site's cleaned pages.
 6. **Given** the same cleaned pages and the same generation seed, **When** generation is run a second time, **Then** the record ids, questions, answers, facts, quotations, and addresses match the first run.
+7. **Given** the model-decision gate has not yet locked a winner, **When** the teammate generates the published train, validation, or test splits, **Then** generation refuses and names the missing gate. **Given** `--pilot`, **When** the teammate generates the pilot, **Then** the pilot rows are written without a locked model.
 
 ---
 
@@ -70,7 +71,7 @@ A judge, or the teammate preparing the submission, can show that training rows d
 
 A judge points a single command at one or more documentation sites that are not in the 28-site matrix, sets a page limit, and receives fresh evaluation rows in the same record shape, plus a local index of the pages just collected.
 
-**Why this priority**: The competition checks that a gain still holds on documentation the training set never saw. This command is the public way to produce those items.
+**Why this priority**: The competition checks that a gain still holds on documentation the training set never saw. This command is the judges' independent fresh-items check. It is separate from the public eval set, which is the seven held-out test sites.
 
 **Independent Test**: Run `generate_fresh_eval.py` on one documentation address outside the matrix with a page limit of 10 and confirm the output rows use split `fresh`, pass the same quotation and duplicate checks, and a second run on the saved pages does not request those pages again.
 
@@ -114,6 +115,42 @@ A teammate exports the train, validation, test, and any fresh rows to a dataset 
 
 ---
 
+### User Story 7 - Score a checkpoint with one programmatic command (Priority: P1)
+
+A judge, and the teammate, score the unmodified base checkpoint and a trained checkpoint with one command. The scored rows are the seven held-out test sites, one per domain, which share no pages and no questions with the train or validation sites. The command reads the local page index, takes a seed, and reports the same primary numbers on a repeat run.
+
+**Why this priority**: The post-training track is judged on one eval command that scores the base model and the trained model. The test sites are already held out of training, so they are the public eval set. The fresh-site command stays available for the judges' separate fresh-items check.
+
+**Independent Test**: Point the command at a fixture test index and a fixture test split, run it twice with the same seed and the same stand-in checkpoint, and confirm the metric block matches, the run opens no network connection, and the command still completes when Halo's own tree is the unmodified `base_commit`.
+
+**Acceptance Scenarios**:
+
+1. **Given** the published test split from the seven test sites and the local test index, **When** the teammate runs the eval command with a seed and a checkpoint, **Then** the command scores only that split, reads pages only from the local index, and writes exact or normalized match on parameter lookups, required-facts coverage on cross-page rows, verbatim citation precision against `gold_quotes`, abstention accuracy on unanswerable rows, and cost per resolved task (`total_tokens`, `tool_calls`, `wall_time_s`) plus the quality-versus-cost picture.
+2. **Given** the same seed, the same checkpoint, and the same local index, **When** the command runs again, **Then** every primary number matches the first run.
+3. **Given** a checkout whose Halo package, scripts, examples, and lockfile match `base_commit`, **When** the eval command runs, **Then** it completes using the `project/` runner and the local index. It needs no API key and no network.
+4. **Given** the unmodified base checkpoint and a trained checkpoint, **When** each is scored, **Then** both runs use that same command and differ only by the checkpoint argument. Every measured point is reported, including a point where the trained checkpoint is worse.
+5. **Given** the optional second-opinion scorer is left off, **When** the command runs, **Then** the primary block contains only the programmatic metrics. **Given** that scorer is turned on, **When** the command runs, **Then** its numbers are labeled secondary, they come from a service other than the question writer, and they stay out of the headline comparison.
+
+---
+
+### User Story 8 - Lock the base model before the full dataset (Priority: P1)
+
+Before the published dataset is generated, a teammate runs the programmatic eval with no training on both `Qwen/Qwen3-4B` and `Qwen/Qwen3.5-4B`, in instruct mode with thinking off, on one small held-out sample. The winner is the model whose tool calls parse cleanly and that still has room to improve. A five-minute Halo training smoke on that winner has to finish before `extra.model` and the Model line are written.
+
+**Why this priority**: The model choice fixes the chat template and the comparison pool. Choosing it after the full dataset exists would freeze the wrong format. A high zero-shot score with broken tool calls, or with no room left to cut cost, is the wrong base for a frugal agent.
+
+**Independent Test**: Run the gate on a fixture sample with two stand-in models, one that emits well-formed tool calls and one that does not, and confirm the reliable model is selected when it also has headroom, the published splits are still absent, and no model id is written until a recorded smoke step has passed.
+
+**Acceptance Scenarios**:
+
+1. **Given** cleaned pages from held-out test sites and no published train, validation, or test file yet, **When** the teammate runs the gate, **Then** both models answer the same small sample at the same seed, with thinking off, and the sample's questions do not appear in any later train or validation row.
+2. **Given** both zero-shot reports, **When** the winner is chosen, **Then** the choice records tool-format reliability and remaining headroom on accuracy, abstention, and a 40–60% cut in tool calls and tokens. The higher raw zero-shot score loses when its tool calls are malformed or when it has no room left on those targets.
+3. **Given** a chosen winner, **When** the Halo smoke runs, **Then** it completes at least one training step within five minutes of launch once the weights are on disk, using Halo as it exists at `base_commit`. A winner of `Qwen/Qwen3.5-4B` uses a layout that family already trains (data-parallel or FSDP2, including LoRA) and still has to finish that step on Hopper. `Qwen/Qwen3-4B` uses the shipped 4B LoRA recipe's existing settings.
+4. **Given** the smoke errors, runs out of memory, or finishes with no training step, **When** the gate result is recorded, **Then** `extra.model` and the Model line stay unchanged. The other candidate can be locked only after the same smoke passes for it.
+5. **Given** a passing smoke for the winner, **When** the model id is locked, **Then** `competition/submission.yaml` `extra.model` and the Model line in `competition/SUBMISSION.md` are updated together and name that one Hub id. Until that lock, the model line stays provisional.
+
+---
+
 ### Edge Cases
 
 - A primary site keeps fewer than 30 cleaned pages. The collector tries the configured backup for that slot, still inside the page limit and the credit cap. A backup that keeps at least 30 cleaned pages replaces the primary, and the manifest records the substitution. With no qualifying backup, generation stops for that slot and reports the shortfall. It does not pad the slot with thin or repeated questions.
@@ -130,6 +167,12 @@ A teammate exports the train, validation, test, and any fresh rows to a dataset 
 - A fresh-site run is given no address, a page limit below 1, or a page limit that would exceed the credits still unused. The command refuses to start and names the reason.
 - The local index is asked to search a split that has no saved pages. It reports the empty split and returns no hits.
 - The export is asked to publish while the repository is still private and the teammate has not asked for a public copy. It stays private.
+- The eval command is pointed at train, validation, or fresh rows. It refuses and scores only the published test split.
+- The eval command is asked to open a network connection or read an API key. It refuses.
+- The model-gate sample shares a question with a train or validation row. The gate refuses and writes no winner.
+- Neither candidate emits clean tool calls, or neither has headroom on accuracy, abstention, and cost. The gate locks no model.
+- The five-minute smoke is started before the weights are local and the download itself exceeds five minutes. The download wait is recorded separately. The five-minute budget starts when the training process has the weights and must contain at least one completed step.
+- The optional second-opinion scorer is pointed at the same service that wrote the questions. The command refuses to turn it on.
 
 ## Requirements *(mandatory)*
 
@@ -153,7 +196,7 @@ Each domain has two train sites, one validation site, and one test site. A site'
 - **FR-002**: The collector MUST cap each matrix site at 120 scraped pages and MUST cap the whole matrix collection, including discovery and any backup that is actually fetched, at 3,400 credits. One discovery call costs one credit. One scraped page costs one credit. The collector MUST refuse a fetch that would cross the cap.
 - **FR-003**: The collection credential MUST be read from the environment. It MUST NOT be written into the saved pages, the manifest, the dataset, or the repository.
 - **FR-004**: Each site collection MUST be resumable. Pages already saved for that site MUST be reused and MUST NOT be requested again.
-- **FR-005**: Saved pages for the matrix MUST live under `project/raw_crawl/<domain>/<site>/`. Large generated files MUST live under `project/artifacts/`. Both areas MUST stay out of version control. Scripts, the site matrix, the record definition, and the generation settings MUST stay in version control.
+- **FR-005**: Saved pages for the matrix MUST live under `project/raw_crawl/<domain>/<site>/`. Large generated files MUST live under `project/artifacts/`. Both areas MUST stay out of version control, and the repository ignore list MUST contain `project/raw_crawl/` and `project/artifacts/`. Scripts, the site matrix, the record definition, and the generation settings MUST stay in version control.
 - **FR-006**: The manifest MUST record, for each site run, the domain, site, split, root address, whether the site is a primary or a backup substitution, page limit, credits spent on discovery and on scraping, pages kept, pages dropped by reason, paths skipped before scraping, HTTP status counts, start time, finish time, and how many times the run was resumed.
 - **FR-007**: Cleaning MUST drop pages that are forbidden, missing, empty, or duplicates by canonical address or cleaned text. It MUST remove repeated navigation and footer text. It MUST keep headings, code blocks, tables, feature flags, and the canonical address.
 - **FR-008**: The Ollama root MUST be `https://docs.ollama.com`. It MUST use the same discovery, path filter, and page limit as every other site.
@@ -179,10 +222,18 @@ Each domain has two train sites, one validation site, and one test site. A site'
 - **FR-028**: Live collection search MUST stay off unless a run turns it on. When it is on, the credit cost MUST be checked against the unused budget and recorded in the manifest before the call.
 - **FR-029**: The hub export MUST upload the published splits and a dataset card. The card MUST say the dataset is for the White Circle Halo Competition, MUST name the source sites, and MUST describe the splits and the record fields. The repository MUST stay private until the teammate asks to make it public.
 - **FR-030**: The export MUST refuse to run while FR-021, FR-022, or the row counts in FR-019 are unmet, and MUST name the failing gate.
-- **FR-031**: Halo's own training code MUST stay unchanged by this feature. Pipeline files MUST live under `project/`.
+- **FR-031**: Halo's own training code MUST stay unchanged by this feature. Pipeline code MUST live under `project/src/halo_frugal/`. Operator commands MUST live under `project/scripts/`. No file under `halo/`, `scripts/`, `examples/`, `pyproject.toml`, or `uv.lock` is part of this feature.
 - **FR-032**: For each site, the collector MUST discover addresses with Firecrawl `map`, MUST drop addresses whose paths match the excluded sections before any scrape, and MUST scrape only the remaining documentation addresses with Firecrawl `scrape`, up to the page limit. Excluded sections include changelogs and blogs. A forbidden or missing response MUST be dropped and MUST NOT be scraped again on resume.
 - **FR-033**: `--pilot` MUST collect and generate a small subset of two or three sites, MUST stop at 20 verified rows per chosen site, MUST write that output apart from the published dataset, and MUST record its credit spend in the same manifest. The pilot exists for early inspection and a later training smoke test.
 - **FR-034**: The site configuration MAY name one optional backup address per slot. When a primary site keeps fewer than 30 cleaned pages, the collector MUST try that backup under the same page limit and the credit cap in FR-002. A backup that keeps at least 30 cleaned pages replaces the primary for that slot. The published matrix still has one site per slot. If no backup qualifies, the run MUST stop and report the shortfall for that slot.
+- **FR-035**: The public eval set MUST be the seven test sites in the site matrix, one per domain. Those sites' pages and questions MUST have zero overlap with the train sites and the validation sites. `finetune.eval_data` MUST name that test split. `generate_fresh_eval.py` MUST remain the judges' fresh-items command and MUST NOT be the public eval set.
+- **FR-036**: The eval command MUST score one named checkpoint on the published test split. It MUST be deterministic for a fixed seed, checkpoint, and local test index. It MUST read pages only from that index. It MUST NOT open a network connection and MUST NOT read an API key. It MUST complete on a tree whose Halo package, scripts, examples, and lockfile match `base_commit`, because the runner lives under `project/` and does not import Halo. The unmodified base checkpoint and the trained checkpoint MUST be scored by the same command, changing only the checkpoint argument.
+- **FR-037**: The primary eval report MUST include exact or normalized match for `exact_parameter` rows, required-facts coverage for `multi_hop` rows, verbatim citation precision for answerable `gold_quotes` entries, abstention accuracy for unanswerable rows, and cost per resolved task as `total_tokens`, `tool_calls`, and `wall_time_s`, together with the quality-versus-cost comparison. Every measured point MUST be written, including a regression.
+- **FR-038**: A second-opinion language-model scorer MUST stay off unless the run turns it on. When it is on, its output MUST be labeled secondary, MUST come from a service other than the question writer, and MUST stay out of the headline comparison.
+- **FR-039**: Before any published train, validation, or test split is generated, the programmatic eval MUST be run with no training on both `Qwen/Qwen3-4B` and `Qwen/Qwen3.5-4B`, in instruct mode with thinking off, on one shared held-out sample. `--pilot` MAY run before that gate. The sample MUST be drawn from test sites, MUST contain at least 20 verified rows and all four question types, MUST live apart from the published test split, and MUST NOT share a question with a later train or validation row.
+- **FR-040**: The winner MUST be the candidate with clean tool-format reliability and with post-training headroom. Reliability means a higher share of tool calls that parse to the declared lookup actions. Headroom means zero-shot accuracy and abstention still have room to rise, and zero-shot tool calls and tokens are high enough that a 40–60% reduction is a real training target. The raw zero-shot quality score MUST NOT decide the winner on its own. If neither candidate satisfies both conditions, the gate MUST lock no model.
+- **FR-041**: The winning Hub id MUST NOT be written to `extra.model` or to the Model line until a Halo training smoke on that model has completed at least one optimizer step within five minutes of the training start, with weights already local, on unmodified Halo at `base_commit`. For `Qwen/Qwen3.5-4B` the smoke MUST use data-parallel or FSDP2, including LoRA, and MUST still complete that step where the family's Hopper linear-attention backward is in use. For `Qwen/Qwen3-4B` the smoke MUST follow the shipped 4B LoRA recipe's existing settings. A smoke that errors, runs out of memory, or records no step leaves both fields unchanged.
+- **FR-042**: After FR-041 passes, `extra.model` and the Model line MUST be updated in the same commit and MUST name the same Hub id. Dataset cards, the checkpoint, and the writeup, when they are published, MUST name that same id. The generation settings for the published splits MUST be frozen for that model's instruct template with thinking off.
 
 ### Key Entities
 
@@ -192,6 +243,9 @@ Each domain has two train sites, one validation site, and one test site. A site'
 - **Question record**: One evaluation or training item. Attributes: the fields in FR-010. `gold_quotes` holds `{url, quote}` entries: one for a single-page answerable row, at least two from distinct pages for a cross-page row, and none for an abstention. `required_facts` holds one to three exact identifiers, values, or flags on an answerable row, and is empty on an abstention. Every required fact appears in at least one quotation entry.
 - **Inspection report**: A readable sample of training records plus the result of the quotation check, tied to a sample seed.
 - **Page index**: A deterministic lookup structure over the cleaned pages of one split, used to search and to open a page by address.
+- **Eval report**: The primary score for one checkpoint on the published test split. Attributes: seed, checkpoint id, the four quality metrics in FR-037, `total_tokens`, `tool_calls`, `wall_time_s`, and the quality-versus-cost comparison. An optional secondary block is present only when the second-opinion scorer is on.
+- **Model-gate sample**: A small verified set from held-out test sites, stored apart from the published test split, shared by both zero-shot runs.
+- **Model-gate decision**: The reliability and headroom comparison for the two candidates, the smoke result, and either the locked Hub id or a recorded refusal to lock.
 
 ## Success Criteria *(mandatory)*
 
@@ -206,6 +260,9 @@ Each domain has two train sites, one validation site, and one test site. A site'
 - **SC-007**: Given a documentation site outside the 28, one fresh-items command produces rows in the same shape with split `fresh`, and those rows pass the same quotation and duplicate checks as the matrix rows.
 - **SC-008**: A lookup on a built index returns the same ordered pages on a second identical query, and opening a cited address returns the cleaned page without spending a collection credit.
 - **SC-009**: A reviewer can open the dataset card and see the competition name, the source sites, the splits, and the record fields. Until the teammate asks to publish, a person without access cannot open the repository.
+- **SC-010**: One eval command, repeated with the same seed and the same checkpoint on the local test index, reports the same primary metrics, reads no API key, and opens no network connection. The scored rows are the seven test sites only.
+- **SC-011**: `extra.model` and the Model line change only after both zero-shot reports and a passing five-minute smoke are recorded for the chosen Hub id, and both fields then name that same id.
+- **SC-012**: The duplicate check reports zero exact or near-duplicate question pairs between the model-gate sample and the train and validation splits, and zero between the published test split and those two splits.
 
 ## Assumptions
 
@@ -223,3 +280,10 @@ Each domain has two train sites, one validation site, and one test site. A site'
 - Third-party documentation stays attributed to its source site on the dataset card. The published rows contain short quotations needed to grade an answer.
 - No other team's private corpus or question set is reused. `builds_on` stays empty until the participant names published work this pipeline copies.
 - The participant publishes the hub repository. The export script prepares a private repository and stops there.
+- The public eval set is the published test split (seven sites, one per domain). The fresh-site command is the judges' separate check on sites outside the matrix. Public benchmarks are context only and are not scored.
+- The model-gate sample is 20 verified rows from at least two test sites in different domains, with a page cap of 20 scraped pages on each of those sites, quotas 7 exact, 6 cross-page, 5 troubleshooting, and 2 abstention. It is stored under the model-gate artifact directory and is not the published test split.
+- Both candidates are the instruct checkpoints `Qwen/Qwen3-4B` and `Qwen/Qwen3.5-4B`, run with thinking off. The Model line already written in `competition/SUBMISSION.md` is provisional until FR-041 and FR-042 lock a winner.
+- Tool calls in the eval are lookups on the local index: search the saved pages, then open one saved page by address. A call that does not parse to one of those actions counts as malformed.
+- Normalized match ignores letter case and surrounding whitespace. Citation precision is the share of answerable quotations that are exact substrings of the cited saved page. Abstention accuracy is the share of unanswerable rows whose answer refuses and does not invent the missing fact. Required-facts coverage is the share of required facts that appear in the answer.
+- The five-minute smoke uses a config under `project/` and an entry point that already exists at `base_commit`. It trains on a handful of pilot rows long enough to complete one optimizer step. It does not change Halo.
+- The optional second-opinion scorer is not part of the headline result and is not required for the gate.
