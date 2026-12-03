@@ -1,0 +1,48 @@
+# SFT warm-up for the Qwen3-4B gate candidate.
+# The Hub id in the submission is Qwen/Qwen3-4B. The weights are the instruct
+# checkpoint the smoke config already loads, Qwen/Qwen3-4B-Instruct-2507.
+# prepare_sft_warmup.py writes the conversation file before this run.
+# Launch: python scripts/training/sft.py project/configs/sft-qwen3-4b.yaml --report_to=none
+
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+
+dataset: project/artifacts/dataset/sft_warmup.jsonl
+conversation_field: messages
+tools_field: tools
+assistant_message_template: "<|im_start|>assistant\n"
+test_size: 0.01
+
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 8
+max_steps: 100
+learning_rate: 1.0e-04
+lr_scheduler_type: constant
+warmup_steps: 0
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+max_length: 2048
+packing: false
+
+output_dir: project/artifacts/train/sft-qwen3-4b
+save_strategy: steps
+save_steps: 25
+save_only_model: true
+save_total_limit: 2
+logging_steps: 1
+logging_first_step: true
+report_to: "none"
+eval_strategy: "no"
+dataloader_num_workers: 0
