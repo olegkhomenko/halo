@@ -41,6 +41,10 @@ class Matrix:
     pilot_rows: int
     pilot_quotas: dict[str, int]
     live_search_credits: int
+    gate_sites: tuple[str, ...]
+    gate_page_limit: int
+    gate_rows: int
+    gate_quotas: dict[str, int]
     slots: tuple[Slot, ...]
 
     def slot_by_site(self, site: str) -> Slot:
@@ -51,6 +55,9 @@ class Matrix:
 
     def pilot_slots(self) -> tuple[Slot, ...]:
         return tuple(self.slot_by_site(site) for site in self.pilot_sites)
+
+    def gate_slots(self) -> tuple[Slot, ...]:
+        return tuple(self.slot_by_site(site) for site in self.gate_sites)
 
     def select(self, site_ids: list[str] | None, *, pilot: bool) -> tuple[Slot, ...]:
         if pilot:
@@ -105,6 +112,30 @@ def load_matrix(path: Path | None = None) -> Matrix:
     quotas = {key: int(value) for key, value in data["pilot_quotas"].items()}
     if sum(quotas.values()) != int(data["pilot_rows"]):
         raise ValueError("pilot quotas must sum to pilot_rows")
+    gate_sites = tuple(data["gate_sites"])
+    if len(gate_sites) < 2:
+        raise ValueError("the model gate needs at least two test sites")
+    gate_domains = set()
+    slots_by_site = {item.site: item for item in slots}
+    for site in gate_sites:
+        slot = slots_by_site.get(site)
+        if slot is None:
+            raise ValueError(f"gate site {site} is not in the matrix")
+        if slot.split != "test":
+            raise ValueError(f"gate site {site} must be a test slot")
+        gate_domains.add(slot.domain)
+    if len(gate_domains) < 2:
+        raise ValueError("gate sites must come from different domains")
+    gate_page_limit = int(data["gate_page_limit"])
+    if gate_page_limit != 20:
+        raise ValueError("the model-gate page cap is 20")
+    gate_quotas = {key: int(value) for key, value in data["gate_quotas"].items()}
+    expected_gate = {"exact_parameter": 7, "multi_hop": 6, "troubleshooting": 5, "abstention": 2}
+    if gate_quotas != expected_gate:
+        raise ValueError("gate quotas must be 7 exact, 6 multi_hop, 5 troubleshooting, and 2 abstention")
+    gate_rows = int(data["gate_rows"])
+    if gate_rows != 20 or sum(gate_quotas.values()) != gate_rows:
+        raise ValueError("gate quotas must sum to 20 rows")
     if len(slots) != 28:
         raise ValueError(f"the matrix has {len(slots)} slots, expected 28")
     domains = {slot.domain for slot in slots}
@@ -121,6 +152,10 @@ def load_matrix(path: Path | None = None) -> Matrix:
         pilot_rows=int(data["pilot_rows"]),
         pilot_quotas=quotas,
         live_search_credits=int(data["live_search_credits"]),
+        gate_sites=gate_sites,
+        gate_page_limit=gate_page_limit,
+        gate_rows=gate_rows,
+        gate_quotas=gate_quotas,
         slots=tuple(slots),
     )
 

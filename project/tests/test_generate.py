@@ -16,8 +16,10 @@ from halo_frugal.envfile import NEBIUS_BASE_URL, load_dotenv, resolve_writer_set
 from halo_frugal.generate import (  # noqa: E402
     ChatCompletionsClient,
     generate_pilot,
+    generate_published,
     refuse_published,
     verify_record,
+    writer_freeze_value,
 )
 from halo_frugal.schema import SavedPage, content_hash, empty_manifest, utc_now  # noqa: E402
 from halo_frugal.sites import load_matrix  # noqa: E402
@@ -270,6 +272,112 @@ class GenerateTests(unittest.TestCase):
         with self.assertRaises(RecordCheckError) as caught:
             verify_record(record, {URL_A: PAGE_A, URL_B: PAGE_B})
         self.assertIn("deadbeef1234", str(caught.exception))
+
+    def test_published_test_split_requires_writer_freeze(self) -> None:
+        matrix = load_matrix()
+        transport = CountingTransport("[]")
+        client = ChatCompletionsClient(
+            resolve_writer_settings({"LLM_API_KEY": "k", "LLM_MODEL": "unit-model"}),
+            transport=transport,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            artifacts = root / "artifacts"
+            gate = artifacts / "model_gate"
+            gate.mkdir(parents=True)
+            (gate / "decision.json").write_text(
+                json.dumps({"locked": True, "model": "Qwen/Qwen3-4B"}) + "\n",
+                encoding="utf-8",
+            )
+            _plant(root / "raw", [_page(URL_A, PAGE_A), _page(URL_B, PAGE_B)])
+            code, message = generate_published(
+                slots=(matrix.slot_by_site("tgi"),),
+                raw_root=root / "raw",
+                artifacts_root=artifacts,
+                client=client,
+                splits=("test",),
+                seed=0,
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("writer_freeze", message)
+            self.assertEqual(transport.calls, 0)
+            self.assertFalse((artifacts / "dataset" / "test.jsonl").exists())
+
+    def test_published_train_writes_freeze_and_rows(self) -> None:
+        matrix = load_matrix()
+        rows = []
+        for index in range(63):
+            rows.append(
+                {
+                    "question_type": "exact_parameter",
+                    "question": f"What is the documented default request timeout number {index} for this public API?",
+                    "answer": "30 seconds",
+                    "required_facts": ["30 seconds"],
+                    "gold_quotes": [{"url": URL_A, "quote": QUOTE_A}],
+                }
+            )
+        for index in range(54):
+            rows.append(
+                {
+                    "question_type": "multi_hop",
+                    "question": f"How do the documented timeout and the rate limit error interact in case {index}?",
+                    "answer": "The timeout is 30 seconds and the error is E_RATE_LIMIT.",
+                    "required_facts": ["30 seconds", "E_RATE_LIMIT"],
+                    "gold_quotes": [
+                        {"url": URL_A, "quote": QUOTE_A},
+                        {"url": URL_B, "quote": QUOTE_B},
+                    ],
+                }
+            )
+        for index in range(45):
+            rows.append(
+                {
+                    "question_type": "troubleshooting",
+                    "question": f"What does the documented rate limit error require the client to do in note {index}?",
+                    "answer": "Wait and retry.",
+                    "required_facts": ["E_RATE_LIMIT"],
+                    "gold_quotes": [{"url": URL_B, "quote": QUOTE_B}],
+                }
+            )
+        for index in range(18):
+            rows.append(
+                {
+                    "question_type": "abstention",
+                    "question": f'Where does the documentation define "missing_token_{index}" for this public API?',
+                    "answer": "The documentation does not contain the fact.",
+                    "gold_urls": [URL_A],
+                }
+            )
+        transport = CountingTransport(json.dumps({"records": rows}))
+        client = ChatCompletionsClient(
+            resolve_writer_settings({"LLM_API_KEY": "k", "LLM_MODEL": "unit-model"}),
+            transport=transport,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            artifacts = root / "artifacts"
+            gate = artifacts / "model_gate"
+            gate.mkdir(parents=True)
+            (gate / "decision.json").write_text(
+                json.dumps({"locked": True, "model": "Qwen/Qwen3-4B"}) + "\n",
+                encoding="utf-8",
+            )
+            raw = root / "raw"
+            _plant(raw, [_page(URL_A, PAGE_A), _page(URL_B, PAGE_B)])
+            code, message = generate_published(
+                slots=(matrix.slot_by_site("vllm"),),
+                raw_root=raw,
+                artifacts_root=artifacts,
+                client=client,
+                splits=("train",),
+                seed=3,
+            )
+            self.assertEqual(code, 0, message)
+            lines = (artifacts / "dataset" / "train.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 180)
+            manifest = json.loads((raw / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["writer_freeze"], writer_freeze_value("unit-model", 3))
+            self.assertFalse((artifacts / "dataset" / "test.jsonl").exists())
 
 
 if __name__ == "__main__":

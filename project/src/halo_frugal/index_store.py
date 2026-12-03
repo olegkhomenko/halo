@@ -1,4 +1,4 @@
-"""Deterministic BM25 lookup over cleaned documentation pages."""
+"""Deterministic BM25 and hybrid lookup over cleaned documentation pages."""
 
 from __future__ import annotations
 
@@ -8,8 +8,11 @@ import re
 from pathlib import Path
 
 TOKEN = re.compile(r"[a-z0-9_]+")
+IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]{2,}")
 K1 = 1.5
 B = 0.75
+HYBRID_BM25 = 0.7
+HYBRID_NGRAM = 0.3
 
 
 class PageNotFoundError(LookupError):
@@ -18,6 +21,28 @@ class PageNotFoundError(LookupError):
 
 def tokenize(text: str) -> list[str]:
     return TOKEN.findall(text.lower())
+
+
+def identifier_grams(text: str) -> dict[str, int]:
+    """Character 3-gram counts over identifier-like tokens (flags, codes, parameter names)."""
+    counts: dict[str, int] = {}
+    for token in IDENTIFIER.findall(text):
+        lowered = token.lower()
+        grams = [lowered[index:index + 3] for index in range(len(lowered) - 2)]
+        for gram in grams:
+            counts[gram] = counts.get(gram, 0) + 1
+    return counts
+
+
+def _cosine(left: dict[str, int], right: dict[str, int]) -> float:
+    if not left or not right:
+        return 0.0
+    dot = sum(left[key] * right[key] for key in left.keys() & right.keys())
+    left_norm = math.sqrt(sum(value * value for value in left.values()))
+    right_norm = math.sqrt(sum(value * value for value in right.values()))
+    if left_norm == 0.0 or right_norm == 0.0:
+        return 0.0
+    return dot / (left_norm * right_norm)
 
 
 def _title_of(markdown: str, url: str) -> str:
@@ -61,6 +86,19 @@ def build_index(pages: list[dict[str, str]], out_dir: Path) -> None:
         json.dumps(payload, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
+    vectors = [
+        {"url": page["url"], "grams": identifier_grams(page["markdown"])}
+        for page in documents
+    ]
+    (out_dir / "hybrid.json").write_text(
+        json.dumps(
+            {"bm25_weight": HYBRID_BM25, "ngram_weight": HYBRID_NGRAM, "docs": vectors},
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
 
 
 def _load(index_dir: Path) -> tuple[list[dict], dict]:
@@ -87,19 +125,9 @@ def _score(query_terms: list[str], doc: dict, stats: dict) -> float:
     return score
 
 
-def search_docs(index_dir: Path, query: str, k: int = 5, mode: str = "bm25") -> list[dict]:
-    """Return the same ordered hits for the same query and index."""
-    if mode != "bm25":
-        raise ValueError(f"index mode {mode} is not available; this slice serves bm25")
-    documents, stats = _load(index_dir)
-    by_url = {doc["url"]: doc for doc in documents}
-    terms = tokenize(query)
-    ranked = []
-    for doc in stats["docs"]:
-        ranked.append((_score(terms, doc, stats), doc["url"]))
-    ranked.sort(key=lambda item: (-item[0], item[1]))
+def _hits(ranked: list[tuple[float, str]], by_url: dict[str, dict], k: int) -> list[dict]:
     hits = []
-    for score, url in ranked[:k]:
+    for score, url in ranked:
         if score <= 0:
             continue
         body = by_url[url]["markdown"]
@@ -111,7 +139,35 @@ def search_docs(index_dir: Path, query: str, k: int = 5, mode: str = "bm25") -> 
                 "snippet": body[:160],
             }
         )
+        if len(hits) == k:
+            break
     return hits
+
+
+def search_docs(index_dir: Path, query: str, k: int = 5, mode: str = "bm25") -> list[dict]:
+    """Return the same ordered hits for the same query, index, and mode."""
+    if mode not in ("bm25", "hybrid"):
+        raise ValueError(f"index mode {mode} is not available; use bm25 or hybrid")
+    documents, stats = _load(index_dir)
+    by_url = {doc["url"]: doc for doc in documents}
+    terms = tokenize(query)
+    bm25_scores = [( _score(terms, doc, stats), doc["url"]) for doc in stats["docs"]]
+    if mode == "bm25":
+        bm25_scores.sort(key=lambda item: (-item[0], item[1]))
+        return _hits(bm25_scores, by_url, k)
+    hybrid_path = index_dir / "hybrid.json"
+    if not hybrid_path.is_file():
+        raise ValueError("hybrid.json is missing; rebuild the index")
+    hybrid = json.loads(hybrid_path.read_text(encoding="utf-8"))
+    query_grams = identifier_grams(query)
+    gram_by_url = {item["url"]: item["grams"] for item in hybrid["docs"]}
+    peak = max((score for score, _url in bm25_scores), default=0.0) or 1.0
+    blended = []
+    for bm25, url in bm25_scores:
+        cosine = _cosine(query_grams, gram_by_url.get(url, {}))
+        blended.append((HYBRID_BM25 * (bm25 / peak) + HYBRID_NGRAM * cosine, url))
+    blended.sort(key=lambda item: (-item[0], item[1]))
+    return _hits(blended, by_url, k)
 
 
 def open_page(index_dir: Path, url: str) -> str:

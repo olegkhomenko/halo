@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from halo_frugal.clean import apply_site_clean, canonical_url, judge_page, select_urls
 from halo_frugal.firecrawl_client import FirecrawlClient, FirecrawlError
@@ -63,11 +64,21 @@ def save_saved_pages(directory: Path, pages: list[SavedPage]) -> None:
             (page_dir / f"{page.content_hash}.md").write_text(page.markdown, encoding="utf-8")
 
 
-def _charge(manifest: dict, attempts: int) -> None:
+class LiveSearchDisabled(RuntimeError):
+    """Live search stays off unless the run turns it on."""
+
+
+def _over_cap(manifest: dict, projected: int, *, matrix_cap: bool) -> bool:
+    if projected > manifest["budget_credits"]:
+        return True
+    return matrix_cap and projected > manifest["matrix_cap_credits"]
+
+
+def _charge(manifest: dict, attempts: int, *, matrix_cap: bool = True) -> None:
     if attempts < 1:
         return
     projected = manifest["spent_credits"] + attempts
-    if projected > manifest["matrix_cap_credits"] or projected > manifest["budget_credits"]:
+    if _over_cap(manifest, projected, matrix_cap=matrix_cap):
         raise CreditCapError(
             "refusing a fetch that would pass the credit cap "
             f"at {manifest['spent_credits']} spent"
@@ -75,16 +86,10 @@ def _charge(manifest: dict, attempts: int) -> None:
     manifest["spent_credits"] = projected
 
 
-def _guard_one(manifest: dict) -> None:
-    _charge(manifest, 0)
-    if manifest["spent_credits"] + 1 > manifest["matrix_cap_credits"]:
+def _guard_one(manifest: dict, *, matrix_cap: bool = True) -> None:
+    if _over_cap(manifest, manifest["spent_credits"] + 1, matrix_cap=matrix_cap):
         raise CreditCapError(
             "refusing a fetch that would pass the credit cap "
-            f"at {manifest['spent_credits']} spent"
-        )
-    if manifest["spent_credits"] + 1 > manifest["budget_credits"]:
-        raise CreditCapError(
-            "refusing a fetch that would pass the budget "
             f"at {manifest['spent_credits']} spent"
         )
 
@@ -158,6 +163,7 @@ def collect_role(
     role: str,
     root_url: str,
     page_limit: int,
+    matrix_cap: bool = True,
 ) -> tuple[dict, list[SavedPage]]:
     backup = role == "backup"
     directory = storage_dir(raw_root, slot, backup=backup)
@@ -170,14 +176,14 @@ def collect_role(
     saved = {page.url for page in pages}
     links = _load_links(directory)
     if links is None:
-        _guard_one(manifest)
+        _guard_one(manifest, matrix_cap=matrix_cap)
         try:
             links, attempts = client.map_url(root_url)
         except FirecrawlError as exc:
-            _charge(manifest, exc.attempts)
+            _charge(manifest, exc.attempts, matrix_cap=matrix_cap)
             save_manifest(raw_root, manifest)
             raise
-        _charge(manifest, attempts)
+        _charge(manifest, attempts, matrix_cap=matrix_cap)
         entry["map_credits"] = int(entry["map_credits"]) + attempts
         links = [canonical_url(link) for link in links]
         _save_links(directory, links)
@@ -192,15 +198,15 @@ def collect_role(
         saved,
     )
     for url in pending:
-        _guard_one(manifest)
+        _guard_one(manifest, matrix_cap=matrix_cap)
         try:
             scraped, attempts = client.scrape_url(url)
         except FirecrawlError as exc:
-            _charge(manifest, exc.attempts)
+            _charge(manifest, exc.attempts, matrix_cap=matrix_cap)
             entry["scrape_credits"] = int(entry["scrape_credits"]) + exc.attempts
             save_manifest(raw_root, manifest)
             raise
-        _charge(manifest, attempts)
+        _charge(manifest, attempts, matrix_cap=matrix_cap)
         entry["scrape_credits"] = int(entry["scrape_credits"]) + attempts
         pages.append(
             judge_page(url, slot.domain, slot.site, scraped["status_code"], scraped["markdown"])
@@ -301,3 +307,126 @@ def collect_matrix(
             page_limit=limit,
         )
     return manifest
+
+
+def fresh_slot(url: str, page_limit: int) -> Slot:
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.netloc:
+        raise ValueError(f"fresh url must be an absolute https URL, got {url}")
+    host = parts.netloc.lower()
+    return Slot(
+        domain="fresh",
+        site=host,
+        split="fresh",
+        root_url=url,
+        backup_url=None,
+        page_limit=page_limit,
+        include_prefixes=(),
+        extra_exclude_segments=(),
+    )
+
+
+def matrix_root_conflict(url: str, matrix: Matrix) -> str | None:
+    """Return the matrix root when `url` is that root or a page under it."""
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.netloc:
+        return "url must be an absolute https URL"
+    host = parts.netloc.lower()
+    path = parts.path.rstrip("/")
+    for slot in matrix.slots:
+        root = urlsplit(slot.root_url)
+        if host != root.netloc.lower():
+            continue
+        root_path = root.path.rstrip("/")
+        if path == root_path or path.startswith(root_path + "/") or root_path == "":
+            return slot.root_url
+    for slot in matrix.slots:
+        if slot.backup_url:
+            root = urlsplit(slot.backup_url)
+            if host == root.netloc.lower():
+                root_path = root.path.rstrip("/")
+                if path == root_path or path.startswith(root_path + "/") or root_path == "":
+                    return slot.backup_url
+    return None
+
+
+def collect_fresh(
+    *,
+    url: str,
+    limit: int,
+    matrix: Matrix,
+    raw_root: Path,
+    client: FirecrawlClient,
+) -> tuple[dict, list[SavedPage]]:
+    """Map and scrape one fresh root. Resume skips URLs already in pages.json."""
+    if limit < 1:
+        raise ValueError("page limit must be at least 1")
+    conflict = matrix_root_conflict(url, matrix)
+    if conflict:
+        raise ValueError(f"refusing matrix root {conflict}")
+    manifest = load_manifest(raw_root, matrix)
+    if manifest["spent_credits"] + 1 + limit > manifest["budget_credits"]:
+        raise CreditCapError(
+            "refusing a fresh limit that would pass the unused credits "
+            f"at {manifest['spent_credits']} spent"
+        )
+    slot = fresh_slot(url, limit)
+    _entry_pages = collect_role(
+        manifest=manifest,
+        matrix=matrix,
+        slot=slot,
+        raw_root=raw_root,
+        client=client,
+        role="primary",
+        root_url=url,
+        page_limit=limit,
+        matrix_cap=False,
+    )
+    entry, pages = _entry_pages
+    entry["active"] = True
+    save_manifest(raw_root, manifest)
+    return manifest, pages
+
+
+def live_search(
+    *,
+    manifest: dict,
+    matrix: Matrix,
+    raw_root: Path,
+    client: FirecrawlClient,
+    query: str,
+    enabled: bool,
+) -> dict:
+    """Record the live-search hold, then POST /v2/search. Off unless `enabled`."""
+    if not enabled:
+        raise LiveSearchDisabled("live search is off; turn it on for this run before POST /v2/search")
+    manifest.setdefault("live_search", [])
+    hold = matrix.live_search_credits
+    if manifest["spent_credits"] + hold > manifest["budget_credits"]:
+        raise CreditCapError(
+            "refusing a live search that would pass the unused credits "
+            f"at {manifest['spent_credits']} spent"
+        )
+    record = {
+        "query": query,
+        "hold": hold,
+        "reported_cost": None,
+        "recorded_at": utc_now(),
+    }
+    manifest["live_search"].append(record)
+    manifest["spent_credits"] += hold
+    save_manifest(raw_root, manifest)
+    payload, attempts, reported = client.search(query)
+    record["attempts"] = attempts
+    record["reported_cost"] = reported
+    if reported is not None and reported > hold:
+        extra = reported - hold
+        if manifest["spent_credits"] + extra > manifest["budget_credits"]:
+            save_manifest(raw_root, manifest)
+            raise CreditCapError(
+                "live search reported a cost above the hold and past the budget "
+                f"at {manifest['spent_credits']} spent"
+            )
+        manifest["spent_credits"] += extra
+    save_manifest(raw_root, manifest)
+    return payload

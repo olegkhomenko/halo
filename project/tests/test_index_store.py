@@ -31,8 +31,10 @@ class IndexTests(unittest.TestCase):
             self.assertEqual(open_page(index, first[0]["url"]).splitlines()[0], "# Alpha")
             with self.assertRaises(PageNotFoundError):
                 open_page(index, "https://docs.example.com/missing")
-            with self.assertRaises(ValueError):
-                search_docs(index, "beta", mode="hybrid")
+            self.assertTrue((index / "hybrid.json").is_file())
+            hybrid = search_docs(index, "beta", mode="hybrid")
+            self.assertEqual(hybrid, search_docs(index, "beta", mode="hybrid"))
+            self.assertEqual(hybrid[0]["url"], "https://docs.example.com/a")
 
 
 if __name__ == "__main__":

@@ -58,7 +58,7 @@ One JSON document at `project/raw_crawl/manifest.json`.
 | `sites[]` | One entry per attempt: slot ids, `role` (`primary` or `backup`), `root_url`, `page_limit`, `map_credits`, `scrape_credits`, `pages_kept`, `pages_dropped` by reason, `paths_skipped`, HTTP status counts, `started_at`, `finished_at`, `resume_count`, `active` |
 | `pilot` | Present when `--pilot` ran. Lists the three site ids and points at `project/artifacts/pilot/` |
 | `writer_freeze` | Hash of writer model, seed, and prompt version. Required before test generation |
-| `live_search[]` | Each hold recorded before the call, plus the reported cost when the response has one |
+| `live_search[]` | Off unless the run turns live search on. Each entry has `query`, `hold` (the matrix live-search credit hold), `reported_cost` (null until the response names one), and `recorded_at`. The hold is added to `spent_credits` and the manifest is saved before `POST /v2/search` |
 
 `spent_credits` is the source for the cap check. A new map or scrape is refused when `spent_credits + cost` would exceed 3,400 during a matrix run.
 
@@ -117,3 +117,41 @@ One directory per split under `project/artifacts/index/<split>/`.
 - An abstention's distinctive fact string must be absent from every kept page of that site.
 - No normalized question has Jaccard at least 0.8 against a question in another split after the duplicate pass.
 - Export reads only records that already passed these rules and the row-count ranges: train 2,000 to 3,500, val 400 to 600, test 400 to 600. The pilot directory is not an export input.
+
+## Eval report
+
+`project/artifacts/eval/<checkpoint>-seed<n>.json`. A slash in the checkpoint id is stored as `__`.
+
+| Field | Rules |
+|---|---|
+| `seed` | Command seed |
+| `checkpoint` | Hub id or local checkpoint path |
+| `exact_parameter` | Mean exact match after case and whitespace normalization. Null when that type is absent |
+| `multi_hop` | Mean share of `required_facts` present in the answer |
+| `citation_precision` | Mean share of answerable `gold_quotes` whose quote is verbatim on the page and the answer cites that page or the quote |
+| `abstention_accuracy` | Mean share of abstention rows whose answer contains "does not contain" and omits the distinctive fact |
+| `total_tokens`, `tool_calls`, `wall_time_s` | Sums over every row |
+| `malformed_calls`, `parsed_calls`, `total_calls` | Tool-call counts. An unparsed call is malformed |
+| `quality_versus_cost` | Mean of the present per-task quality parts, plus the three cost sums |
+| `per_task` | One object per row, including a low score |
+
+A secondary block is written only when `--secondary-judge` is on. The command refuses that flag before any HTTP call, and it refuses the flag when the endpoint matches the writer. The command scores only rows whose `split` is `test`. It reads the local index and opens no socket.
+
+## Model-gate sample
+
+Twenty verified rows from at least two test sites in different domains. Each of those sites has a page cap of 20. The quotas across the sample are 7 exact, 6 cross-page, 5 troubleshooting, and 2 abstention. The file is `project/artifacts/model_gate/sample.jsonl` and the index is `project/artifacts/model_gate/index/`. This is not `project/artifacts/dataset/test.jsonl`. A question that is a near duplicate of a train or validation row refuses the sample and writes no winner.
+
+## Model-gate decision
+
+`project/artifacts/model_gate/decision.json`.
+
+| Field | Rules |
+|---|---|
+| `candidates` | One entry per scored checkpoint: reliability (no malformed call, and at least one call), headroom (accuracy and abstention below 0.90, mean tool calls at least 2, mean tokens at least 100), and parse rate |
+| `winner` | The reliable candidate with headroom. Order is parse rate, then tool calls, then model name. Null when none qualify or the sample overlaps train or val |
+| `smoke` | Passed only after a completed step. An error, an out-of-memory, or no completed step fails. A Hopper load-time warning alone does not pass |
+| `locked` | True only when `winner` is set and the smoke passed |
+| `model` | The locked Hub id, or null |
+| `reason` | Why the id is locked or refused |
+
+The decision file does not edit the competition manifest or the one-page description. Those two lines change only in a later commit after a real smoke passes.

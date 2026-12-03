@@ -15,17 +15,9 @@ project/raw_crawl/
 project/artifacts/
 ```
 
-## 1. Host tests, no network
+## 1. Pilot crawl and rows
 
-After the package and fixtures exist:
-
-```bash
-python -m unittest discover -s project/tests -v
-```
-
-Expected: the path filter drops a `/blog/` URL and a `/changelog/` URL before any scrape credit. A quote shorter than 40 characters, a quote missing from its own page, a `multi_hop` row with one quote, and an abstention whose fact appears in the fixture page all fail verification. A second crawl of a fixture URL adds zero credits. A primary fixture with 10 kept pages and a backup fixture with 30 kept pages sets `substituted` and points generation at the backup. The same query on the same fixture index returns the same URL order twice.
-
-## 2. Pilot crawl and rows
+vLLM, Stripe, and DuckDB are the first live commands.
 
 ```bash
 python project/scripts/crawl_matrix.py --pilot
@@ -37,13 +29,32 @@ Expected: the manifest lists `vllm`, `stripe`, and `duckdb` only. Each site has 
 
 Spend for this step is on the order of 3 map calls plus up to 120 scrapes (about 123 credits), taken from the 10,000-credit budget.
 
-## 3. Resume
+## 2. Model gate
+
+```bash
+python project/scripts/run_model_gate.py --seed 0
+```
+
+Expected: the command collects 20 verified rows from at least two test sites in different domains (`tgi` and `ray`), with a page cap of 20 and quotas 7, 6, 5, and 2. It scores `Qwen/Qwen3-4B` and `Qwen/Qwen3.5-4B` and writes `project/artifacts/model_gate/decision.json`. It does not edit the competition manifest or the Model line. A missing or failed smoke leaves the Hub id unlocked. A live collect needs Firecrawl and a writer. The offline tests inject those clients and open no socket.
+
+## 3. Published generation after the lock
+
+Run this only after `decision.json` has `locked: true` and a model string, and after a real smoke has passed.
+
+```bash
+python project/scripts/generate_dataset.py --splits train,val
+python project/scripts/generate_dataset.py --splits test
+```
+
+Expected before that lock: the command exits non-zero and writes no published JSONL. After the lock, train and val write `writer_freeze`, then test. `--splits test` without a matching freeze exits non-zero unless `--regenerate-all` is set.
+
+## 4. Resume
 
 Stop `crawl_matrix.py` after the first site has saved some pages, then run the same command again.
 
 Expected: `resume_count` increases. URLs already in `pages.json` are not sent to `/v2/scrape`. `scrape_credits` does not rise for those URLs.
 
-## 4. Fresh site
+## 5. Fresh site
 
 ```bash
 python project/scripts/generate_fresh_eval.py --url https://docs.ollama.com --limit 5
@@ -52,13 +63,23 @@ python project/scripts/generate_fresh_eval.py --url https://docs.example-unseen.
 
 Expected: the Ollama command exits non-zero and spends nothing, because that host is in the matrix. The unseen host writes `fresh` rows that validate against [contracts/record.schema.json](contracts/record.schema.json), builds `project/artifacts/index/fresh/`, and leaves `train.jsonl`, `val.jsonl`, and `test.jsonl` unchanged.
 
-## 5. Export gate
+## 6. Export gate
 
 ```bash
 python project/scripts/export_dataset.py --repo <user>/halo-frugal-docs
 ```
 
 Expected before the full quotas exist: the command exits non-zero and names the row-count gate. It does not create a public repository. After the gates pass, the Hub repo is private and the card names the White Circle Halo Competition, the sites, the splits, and the record fields.
+
+## 7. Host tests, no network
+
+After the package and fixtures exist:
+
+```bash
+python -m unittest discover -s project/tests -v
+```
+
+Expected: the path filter drops a `/blog/` URL and a `/changelog/` URL before any scrape credit. A quote shorter than 40 characters, a quote missing from its own page, a `multi_hop` row with one quote, and an abstention whose fact appears in the fixture page all fail verification. A second crawl of a fixture URL adds zero credits. A primary fixture with 10 kept pages and a backup fixture with 30 kept pages sets `substituted` and points generation at the backup. The same query on the same fixture index returns the same URL order twice.
 
 ## Out of scope for this check
 

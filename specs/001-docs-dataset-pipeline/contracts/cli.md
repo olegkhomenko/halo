@@ -69,6 +69,26 @@ python project/scripts/export_dataset.py --repo <user>/halo-frugal-docs [--publi
 
 Runs the quote check, the duplicate check, and the row-count check first. On failure, uploads nothing and names the gate. On success, uploads the JSONL splits and a dataset card to a private Hub repo. `--public` is the only way to change visibility. Requires `HF_TOKEN` in the environment. The pilot directory is not uploaded.
 
+## eval_model.py
+
+```bash
+python project/scripts/eval_model.py --split test --index project/artifacts/index/test --rows project/artifacts/dataset/test.jsonl --checkpoint <path-or-hub-id> --seed 0
+```
+
+Scores only the published test split. A row whose `split` is not `test`, or a `--split` other than `test`, exits non-zero. The process reads the local index, writes `project/artifacts/eval/<checkpoint>-seed<n>.json`, and reprints the primary block. It opens no socket and reads no API key. The same seed, rows, index, and checkpoint reprint the same block.
+
+`--secondary-judge` is off by default. Any value exits non-zero before HTTP. When the endpoint matches the writer endpoint the message says the secondary judge points at the writer.
+
+## run_model_gate.py
+
+```bash
+python project/scripts/run_model_gate.py --seed 0 [--smoke-log <path>]
+```
+
+Collects the gate sample when `project/artifacts/model_gate/sample.jsonl` is missing, builds `project/artifacts/model_gate/index/`, and runs `eval_model.py` once for `Qwen/Qwen3-4B` and once for `Qwen/Qwen3.5-4B`. Reports and `decision.json` land in `project/artifacts/model_gate/`. A question that near-duplicates train or val writes no winner. A shortfall writes `shortfall.json` and exits non-zero. The command does not edit the competition manifest or the one-page description, and it does not launch Halo. `--smoke-log` is an already written log. Without a passed smoke the Hub id stays unlocked.
+
+A live collect needs an injected Firecrawl client and a writer client. Without them, and with no sample file yet, the command exits non-zero and opens no socket. Train, val, and test files are left unchanged.
+
 ## sites.json
 
-Versioned at `project/sites.json`. One object per slot with `domain`, `site`, `split`, `root_url`, `backup_url`, `page_limit`, optional `include_prefixes`, and optional `extra_exclude_segments`. Also holds `exclude_segments`, `matrix_cap_credits` (3400), `budget_credits` (10000), `min_kept_pages` (30), `pilot_sites`, `pilot_page_limit` (40), `pilot_rows` (20), and `live_search_credits` (2).
+Versioned at `project/sites.json`. One object per slot with `domain`, `site`, `split`, `root_url`, `backup_url`, `page_limit`, optional `include_prefixes`, and optional `extra_exclude_segments`. Also holds `exclude_segments`, `matrix_cap_credits` (3400), `budget_credits` (10000), `min_kept_pages` (30), `pilot_sites`, `pilot_page_limit` (40), `pilot_rows` (20), `live_search_credits` (2), `gate_sites`, `gate_page_limit` (20), `gate_rows` (20), and `gate_quotas` (7, 6, 5, 2).

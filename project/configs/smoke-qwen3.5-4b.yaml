@@ -1,0 +1,41 @@
+# Five-minute smoke for Qwen/Qwen3.5-4B in instruct mode with thinking off.
+# Single-GPU LoRA. torchrun on this file is FSDP2, because the file sets no parallel size.
+# Three of the four layer kinds are linear attention and do not shard under tensor parallel.
+# A Hopper load-time warning is not a failure. An error, an out-of-memory, or no completed step is.
+# Launch: python scripts/training/sft.py project/configs/smoke-qwen3.5-4b.yaml --report_to=none
+
+model_name_or_path: Qwen/Qwen3.5-4B
+
+dataset: project/artifacts/model_gate/smoke.jsonl
+conversation_field: messages
+assistant_message_template: "<|im_start|>assistant\n"
+test_size: 0.01
+
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 1
+max_steps: 1
+learning_rate: 1.0e-04
+lr_scheduler_type: constant
+warmup_steps: 0
+
+max_length: 512
+packing: false
+
+output_dir: project/artifacts/model_gate/smoke-qwen3.5-4b
+save_strategy: "no"
+logging_steps: 1
+logging_first_step: true
+report_to: "none"
+eval_strategy: "no"

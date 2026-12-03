@@ -15,11 +15,24 @@ from pathlib import Path
 from typing import Any, Callable
 
 from halo_frugal.envfile import WriterSettings
-from halo_frugal.schema import SavedPage, content_hash, record_id
+from halo_frugal.schema import SavedPage, content_hash, record_id, utc_now
 from halo_frugal.sites import Matrix, Slot
 from halo_frugal.verify import RecordCheckError, verify_record
 
 PROMPT_VERSION = "pilot-1"
+PUBLISHED_PROMPT_VERSION = "published-1"
+TRAIN_QUOTAS = {
+    "exact_parameter": 63,
+    "multi_hop": 54,
+    "troubleshooting": 45,
+    "abstention": 18,
+}
+HELDOUT_QUOTAS = {
+    "exact_parameter": 25,
+    "multi_hop": 21,
+    "troubleshooting": 17,
+    "abstention": 7,
+}
 TARGETS = {
     "exact_parameter": 0.35,
     "multi_hop": 0.30,
@@ -33,31 +46,58 @@ class WriterError(RuntimeError):
     """The writer response could not be used."""
 
 
+def locked_hub_id(artifacts_root: Path) -> str | None:
+    """Hub id from a model-gate decision that has locked a winner."""
+    path = artifacts_root / "model_gate" / "decision.json"
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not data.get("locked"):
+        return None
+    model = data.get("model")
+    if isinstance(model, str) and model.strip():
+        return model.strip()
+    return None
+
+
 def refuse_published(artifacts_root: Path) -> str:
-    """Why a non-pilot generate must stop. Published splits are a later task."""
-    if published_locked(artifacts_root):
-        return "the model gate is locked, but published generation is not part of this slice"
-    return (
-        "published train, val, and test splits are refused until the model gate locks a winner"
-    )
+    """Why a non-pilot generate must stop. Empty when the locked Hub id allows it."""
+    if locked_hub_id(artifacts_root):
+        return ""
+    path = artifacts_root / "model_gate" / "decision.json"
+    if path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("locked"):
+            return "published splits are refused until the model gate records a locked Hub id"
+    return "published train, val, and test splits are refused until the model gate locks a winner"
 
 
 def published_locked(artifacts_root: Path) -> bool:
-    path = artifacts_root / "model_gate" / "decision.json"
-    if not path.is_file():
-        return False
-    data = json.loads(path.read_text(encoding="utf-8"))
-    return bool(data.get("locked"))
+    return locked_hub_id(artifacts_root) is not None
 
 
-def cache_key(model: str, seed: int, page_hashes: list[str]) -> str:
+def cache_key(model: str, seed: int, page_hashes: list[str], prompt_version: str = PROMPT_VERSION) -> str:
     hasher = hashlib.sha256()
     hasher.update(model.encode("utf-8"))
     hasher.update(str(seed).encode("utf-8"))
-    hasher.update(PROMPT_VERSION.encode("utf-8"))
+    hasher.update(prompt_version.encode("utf-8"))
     for digest in sorted(page_hashes):
         hasher.update(digest.encode("utf-8"))
     return hasher.hexdigest()
+
+
+def writer_freeze_value(model: str, seed: int, prompt_version: str = PUBLISHED_PROMPT_VERSION) -> str:
+    """Hash of the writer model, seed, and prompt version. Required before test generation."""
+    payload = f"{model}\n{seed}\n{prompt_version}"
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def quotas_for_split(split: str) -> dict[str, int]:
+    if split == "train":
+        return dict(TRAIN_QUOTAS)
+    if split in ("val", "test"):
+        return dict(HELDOUT_QUOTAS)
+    raise ValueError(f"no published quota for split {split}")
 
 
 def _urllib_transport(url: str, body: dict[str, Any], headers: dict[str, str]) -> tuple[int, dict[str, Any]]:
@@ -225,10 +265,11 @@ def generate_site(
     seed: int,
     client: ChatCompletionsClient,
     cache_dir: Path,
+    prompt_version: str = PROMPT_VERSION,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     pages_by_url = {page.url: page.markdown for page in pages}
     hashes = [page.content_hash or content_hash(page.markdown) for page in pages]
-    key = cache_key(client.settings.model, seed, hashes)
+    key = cache_key(client.settings.model, seed, hashes, prompt_version)
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache_path = cache_dir / f"{key}.json"
     if cache_path.is_file():
@@ -258,6 +299,16 @@ def write_jsonl(path: Path, records: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [json.dumps(record, ensure_ascii=False) for record in sorted(records, key=lambda item: item["id"])]
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            rows.append(json.loads(line))
+    return rows
 
 
 def generate_pilot(
@@ -303,3 +354,149 @@ def generate_pilot(
     if stale.is_file():
         stale.unlink()
     return 0
+
+
+def _load_manifest(raw_root: Path) -> dict[str, Any]:
+    path = raw_root / "manifest.json"
+    if not path.is_file():
+        return {"sites": [], "writer_freeze": None, "regenerations": []}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _save_manifest(raw_root: Path, manifest: dict[str, Any]) -> None:
+    raw_root.mkdir(parents=True, exist_ok=True)
+    (raw_root / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _generate_one_split(
+    *,
+    split: str,
+    slots: tuple[Slot, ...],
+    raw_root: Path,
+    manifest: dict[str, Any],
+    client: ChatCompletionsClient,
+    cache_dir: Path,
+    seed: int,
+) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
+    quotas = quotas_for_split(split)
+    records: list[dict[str, Any]] = []
+    shortfalls: dict[str, list[str]] = {}
+    for slot in slots:
+        if slot.split != split:
+            continue
+        pages = load_kept_pages(active_directory(raw_root, manifest, slot))
+        if not pages:
+            shortfalls[slot.site] = ["no kept pages; crawl this site before generating the published split"]
+            continue
+        chosen, notes = generate_site(
+            slot=slot,
+            pages=pages,
+            quotas=quotas,
+            seed=seed,
+            client=client,
+            cache_dir=cache_dir,
+            prompt_version=PUBLISHED_PROMPT_VERSION,
+        )
+        expected = sum(quotas.values())
+        if len(chosen) != expected:
+            shortfalls[slot.site] = notes or [f"wrote {len(chosen)} of {expected}"]
+            continue
+        records.extend(chosen)
+    return records, shortfalls
+
+
+def generate_published(
+    *,
+    slots: tuple[Slot, ...],
+    raw_root: Path,
+    artifacts_root: Path,
+    client: ChatCompletionsClient,
+    splits: tuple[str, ...],
+    seed: int = 0,
+    regenerate_all: bool = False,
+) -> tuple[int, str]:
+    """Write train, val, and test JSONL. Test rows require a matching writer_freeze."""
+    refusal = refuse_published(artifacts_root)
+    if refusal:
+        return 1, refusal
+    requested = tuple(split for split in ("train", "val", "test") if split in splits)
+    if not requested:
+        return 1, "name at least one of train, val, or test"
+    manifest = _load_manifest(raw_root)
+    freeze = writer_freeze_value(client.settings.model, seed, PUBLISHED_PROMPT_VERSION)
+    test_only = requested == ("test",)
+    if test_only and not regenerate_all and manifest.get("writer_freeze") != freeze:
+        return 1, "test generation requires a matching writer_freeze; pass --regenerate-all to replace it"
+    dataset_dir = artifacts_root / "dataset"
+    cache_dir = artifacts_root / "writer_cache"
+    shortfalls: dict[str, list[str]] = {}
+    if test_only and regenerate_all:
+        manifest.setdefault("regenerations", []).append(
+            {
+                "at": utc_now(),
+                "note": "regenerate-all",
+                "previous_writer_freeze": manifest.get("writer_freeze"),
+            }
+        )
+        manifest["writer_freeze"] = freeze
+        _save_manifest(raw_root, manifest)
+    for split in ("train", "val"):
+        if split not in requested:
+            continue
+        records, problems = _generate_one_split(
+            split=split,
+            slots=slots,
+            raw_root=raw_root,
+            manifest=manifest,
+            client=client,
+            cache_dir=cache_dir,
+            seed=seed,
+        )
+        if problems:
+            shortfalls.update(problems)
+            break
+        write_jsonl(dataset_dir / f"{split}.jsonl", records)
+    if shortfalls:
+        _write_shortfall(dataset_dir, shortfalls)
+        return 1, "published generation did not fill every site quota; see project/artifacts/dataset/shortfall.json"
+    if "train" in requested or "val" in requested:
+        if regenerate_all:
+            manifest.setdefault("regenerations", []).append(
+                {
+                    "at": utc_now(),
+                    "note": "regenerate-all",
+                    "previous_writer_freeze": manifest.get("writer_freeze"),
+                }
+            )
+        manifest["writer_freeze"] = freeze
+        _save_manifest(raw_root, manifest)
+    if "test" in requested:
+        records, problems = _generate_one_split(
+            split="test",
+            slots=slots,
+            raw_root=raw_root,
+            manifest=manifest,
+            client=client,
+            cache_dir=cache_dir,
+            seed=seed,
+        )
+        if problems:
+            _write_shortfall(dataset_dir, problems)
+            return 1, "published generation did not fill every site quota; see project/artifacts/dataset/shortfall.json"
+        write_jsonl(dataset_dir / "test.jsonl", records)
+    stale = dataset_dir / "shortfall.json"
+    if stale.is_file():
+        stale.unlink()
+    names = ", ".join(requested)
+    return 0, f"wrote published {names}"
+
+
+def _write_shortfall(dataset_dir: Path, shortfalls: dict[str, list[str]]) -> None:
+    dataset_dir.mkdir(parents=True, exist_ok=True)
+    (dataset_dir / "shortfall.json").write_text(
+        json.dumps(shortfalls, indent=2) + "\n",
+        encoding="utf-8",
+    )

@@ -11,6 +11,7 @@ from typing import Any, Callable
 API_ROOT = "https://api.firecrawl.dev"
 MAP_PATH = "/v2/map"
 SCRAPE_PATH = "/v2/scrape"
+SEARCH_PATH = "/v2/search"
 
 Transport = Callable[[str, dict[str, Any], dict[str, str]], tuple[int, dict[str, Any]]]
 Sleeper = Callable[[float], None]
@@ -115,3 +116,11 @@ class FirecrawlClient:
         metadata = data.get("metadata") or {}
         status_code = int(metadata.get("statusCode") or 200)
         return {"status_code": status_code, "markdown": data.get("markdown") or ""}, attempts
+
+    def search(self, query: str) -> tuple[dict[str, Any], int, int | None]:
+        """POST /v2/search. The caller records the credit hold before this returns."""
+        payload, attempts = self._post(SEARCH_PATH, {"query": query, "limit": 5})
+        reported = payload.get("creditsUsed")
+        if reported is None and isinstance(payload.get("data"), dict):
+            reported = payload["data"].get("creditsUsed")
+        return payload, attempts, int(reported) if reported is not None else None

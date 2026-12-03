@@ -91,7 +91,7 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 - [X] T013 [US2] Implement the writer client, the cache, and the per-site quotas in `project/src/halo_frugal/generate.py`, using the `Writer cache` key rules in `specs/001-docs-dataset-pipeline/data-model.md`, and refuse published `train`, `val`, and `test` output until a locked model-gate decision exists
 - [X] T014 [US2] Implement `python project/scripts/generate_dataset.py --pilot` per `specs/001-docs-dataset-pipeline/contracts/cli.md` so the three pilot sites write 20 rows each under `project/artifacts/pilot/` and do not write `project/artifacts/dataset/train.jsonl`
 - [X] T015 [US2] Add fixture tests for quotas, quote rejection, abstention rejection, cache hits, and the published-split refusal in `project/tests/test_generate.py`
-- [ ] T016 [US2] Implement published-split generation in `project/scripts/generate_dataset.py` for `train`, `val`, and `test`, requiring `Crawl manifest.writer_freeze` from `specs/001-docs-dataset-pipeline/data-model.md` and the locked Hub id from User Story 8. Do not run this command before that lock
+- [X] T016 [US2] Implement published-split generation in `project/scripts/generate_dataset.py` for `train`, `val`, and `test`, requiring `Crawl manifest.writer_freeze` from `specs/001-docs-dataset-pipeline/data-model.md` and the locked Hub id from User Story 8. Do not run this command before that lock
 
 **Checkpoint**: `python project/scripts/generate_dataset.py --pilot` is the first Nebius writer run. Stop there and inspect the 60 pilot rows before the full matrix.
 
@@ -105,9 +105,9 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 ### Implementation for User Story 3
 
-- [ ] T017 [US3] Add cross-split near-duplicate removal at Jaccard 0.8 to `project/src/halo_frugal/verify.py`, keeping the more held-out split and recording removals, per the cross-entity rules in `specs/001-docs-dataset-pipeline/data-model.md`
-- [ ] T018 [US3] Implement `python project/scripts/inspect_sample.py` to write `project/artifacts/reports/inspect-<seed>.md` per `specs/001-docs-dataset-pipeline/contracts/cli.md` and the `Inspection report` section of `specs/001-docs-dataset-pipeline/data-model.md`
-- [ ] T019 [US3] Add fixture tests for a named quote failure, a cross-split removal, and the 100-row sample in `project/tests/test_verify.py`
+- [X] T017 [US3] Add cross-split near-duplicate removal at Jaccard 0.8 to `project/src/halo_frugal/verify.py`, keeping the more held-out split and recording removals, per the cross-entity rules in `specs/001-docs-dataset-pipeline/data-model.md`
+- [X] T018 [US3] Implement `python project/scripts/inspect_sample.py` to write `project/artifacts/reports/inspect-<seed>.md` per `specs/001-docs-dataset-pipeline/contracts/cli.md` and the `Inspection report` section of `specs/001-docs-dataset-pipeline/data-model.md`
+- [X] T019 [US3] Add fixture tests for a named quote failure, a cross-split removal, and the 100-row sample in `project/tests/test_verify.py`
 
 **Checkpoint**: Quotation, duplicate, and sample gates fail by naming the record id.
 
@@ -121,11 +121,11 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 ### Implementation for User Story 7
 
-- [ ] T020 [P] [US7] Implement exact or normalized match, required-facts coverage, verbatim `gold_quotes` precision, abstention accuracy, and cost aggregates in `project/src/halo_frugal/eval_score.py` for FR-037 in `specs/001-docs-dataset-pipeline/spec.md`
-- [ ] T021 [P] [US7] Implement the search and open tool loop in `project/src/halo_frugal/eval_agent.py`, counting `total_tokens`, `tool_calls`, and `wall_time_s`, reading only `project/src/halo_frugal/index_store.py`, and treating an unparsed call as malformed
-- [ ] T022 [US7] Implement `python project/scripts/eval_model.py` per the eval command in `specs/001-docs-dataset-pipeline/plan.md`, scoring only `project/artifacts/dataset/test.jsonl` against `project/artifacts/index/test`, with `--secondary-judge` off by default and refused when it points at the writer endpoint
-- [ ] T023 [US7] Add fixture tests for repeatability, train-split refusal, network refusal, citation precision, and abstention accuracy in `project/tests/test_eval.py`
-- [ ] T024 [US7] Add the `Eval report` entity to `specs/001-docs-dataset-pipeline/data-model.md` and document `eval_model.py` in `specs/001-docs-dataset-pipeline/contracts/cli.md`
+- [X] T020 [P] [US7] Implement exact or normalized match, required-facts coverage, verbatim `gold_quotes` precision, abstention accuracy, and cost aggregates in `project/src/halo_frugal/eval_score.py` for FR-037 in `specs/001-docs-dataset-pipeline/spec.md`
+- [X] T021 [P] [US7] Implement the search and open tool loop in `project/src/halo_frugal/eval_agent.py`, counting `total_tokens`, `tool_calls`, and `wall_time_s`, reading only `project/src/halo_frugal/index_store.py`, and treating an unparsed call as malformed
+- [X] T022 [US7] Implement `python project/scripts/eval_model.py` per the eval command in `specs/001-docs-dataset-pipeline/plan.md`, scoring only `project/artifacts/dataset/test.jsonl` against `project/artifacts/index/test`, with `--secondary-judge` off by default and refused when it points at the writer endpoint
+- [X] T023 [US7] Add fixture tests for repeatability, train-split refusal, network refusal, citation precision, and abstention accuracy in `project/tests/test_eval.py`
+- [X] T024 [US7] Add the `Eval report` entity to `specs/001-docs-dataset-pipeline/data-model.md` and document `eval_model.py` in `specs/001-docs-dataset-pipeline/contracts/cli.md`
 
 **Checkpoint**: The command is what `finetune.eval_command` will name. `finetune.eval_data` is the exported test split, not the fresh-site file.
 
@@ -139,13 +139,13 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 ### Implementation for User Story 8
 
-- [ ] T025 [US8] Add the gate-sample site list and the 20-row quotas to `project/src/halo_frugal/sites.py` and `project/sites.json` per the model-gate assumption in `specs/001-docs-dataset-pipeline/spec.md` (at least two test sites, page cap 20, quotas 7, 6, 5, and 2)
-- [ ] T026 [US8] Implement reliability and headroom selection in `project/src/halo_frugal/model_gate.py`: well-formed `search_docs` and `open_page` calls, room to raise accuracy and abstention, and room for a 40–60% cut in tool calls and tokens. A higher raw score with broken calls loses. Write `project/artifacts/model_gate/decision.json` and exit non-zero when neither candidate qualifies
-- [ ] T027 [P] [US8] Add `project/configs/smoke-qwen3-4b.yaml` using only keys declared at `base_commit`, following `examples/sft/qwen3/qwen3-4b-ultrachat-lora.yaml`, instruct mode with thinking off, `--report_to=none`, and a step cap that finishes within five minutes after weights are local
-- [ ] T028 [P] [US8] Add `project/configs/smoke-qwen3.5-4b.yaml` for `Qwen/Qwen3.5-4B` with FSDP2 or single-GPU LoRA, not tensor parallel, thinking off, and the same five-minute step cap. A Hopper load-time warning is not a failure. An error, an out-of-memory, or no completed step is a failure
-- [ ] T029 [US8] Implement `python project/scripts/run_model_gate.py` to collect the sample, run `project/scripts/eval_model.py` on `Qwen/Qwen3-4B` and `Qwen/Qwen3.5-4B`, record the smoke verdict, and leave `competition/submission.yaml` and `competition/SUBMISSION.md` unchanged
-- [ ] T030 [US8] Add fixture tests for a malformed-call loss, a no-headroom loss, a smoke failure that does not lock, and question overlap with train that refuses the sample in `project/tests/test_model_gate.py`
-- [ ] T031 [US8] Add the `Model-gate sample` and `Model-gate decision` entities to `specs/001-docs-dataset-pipeline/data-model.md`
+- [X] T025 [US8] Add the gate-sample site list and the 20-row quotas to `project/src/halo_frugal/sites.py` and `project/sites.json` per the model-gate assumption in `specs/001-docs-dataset-pipeline/spec.md` (at least two test sites, page cap 20, quotas 7, 6, 5, and 2)
+- [X] T026 [US8] Implement reliability and headroom selection in `project/src/halo_frugal/model_gate.py`: well-formed `search_docs` and `open_page` calls, room to raise accuracy and abstention, and room for a 40–60% cut in tool calls and tokens. A higher raw score with broken calls loses. Write `project/artifacts/model_gate/decision.json` and exit non-zero when neither candidate qualifies
+- [X] T027 [P] [US8] Add `project/configs/smoke-qwen3-4b.yaml` using only keys declared at `base_commit`, following `examples/sft/qwen3/qwen3-4b-ultrachat-lora.yaml`, instruct mode with thinking off, `--report_to=none`, and a step cap that finishes within five minutes after weights are local
+- [X] T028 [P] [US8] Add `project/configs/smoke-qwen3.5-4b.yaml` for `Qwen/Qwen3.5-4B` with FSDP2 or single-GPU LoRA, not tensor parallel, thinking off, and the same five-minute step cap. A Hopper load-time warning is not a failure. An error, an out-of-memory, or no completed step is a failure
+- [X] T029 [US8] Implement `python project/scripts/run_model_gate.py` to collect the sample, run `project/scripts/eval_model.py` on `Qwen/Qwen3-4B` and `Qwen/Qwen3.5-4B`, record the smoke verdict, and leave `competition/submission.yaml` and `competition/SUBMISSION.md` unchanged
+- [X] T030 [US8] Add fixture tests for a malformed-call loss, a no-headroom loss, a smoke failure that does not lock, and question overlap with train that refuses the sample in `project/tests/test_model_gate.py`
+- [X] T031 [US8] Add the `Model-gate sample` and `Model-gate decision` entities to `specs/001-docs-dataset-pipeline/data-model.md`
 
 **Checkpoint**: Do not edit `extra.model` or the Model line in this feature's tasks. After a real smoke passes, the participant locks both fields in one later commit. Only then is T016 run.
 
@@ -159,8 +159,8 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 ### Implementation for User Story 4
 
-- [ ] T032 [US4] Implement `python project/scripts/generate_fresh_eval.py` per `specs/001-docs-dataset-pipeline/contracts/cli.md`, refusing matrix roots including `https://docs.ollama.com`, writing `fresh` rows, and leaving train, val, and test files unchanged
-- [ ] T033 [US4] Add fixture tests for a matrix-root refusal, a fresh-row duplicate that does not rewrite train, and resume in `project/tests/test_fresh.py`
+- [X] T032 [US4] Implement `python project/scripts/generate_fresh_eval.py` per `specs/001-docs-dataset-pipeline/contracts/cli.md`, refusing matrix roots including `https://docs.ollama.com`, writing `fresh` rows, and leaving train, val, and test files unchanged
+- [X] T033 [US4] Add fixture tests for a matrix-root refusal, a fresh-row duplicate that does not rewrite train, and resume in `project/tests/test_fresh.py`
 
 **Checkpoint**: Fresh rows pass the same gates and stay off the public eval set.
 
@@ -174,10 +174,10 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 ### Implementation for User Story 5
 
-- [ ] T034 [US5] Add the hybrid ranker to `project/src/halo_frugal/index_store.py` for the `Page index` piece `hybrid.json` in `specs/001-docs-dataset-pipeline/data-model.md`, keeping order stable for a fixed corpus and query
-- [ ] T035 [US5] Implement `python project/scripts/build_index.py` per `specs/001-docs-dataset-pipeline/contracts/cli.md` for `train`, `val`, `test`, and `fresh`
-- [ ] T036 [US5] Record a live-search hold on `Crawl manifest.live_search` in `specs/001-docs-dataset-pipeline/data-model.md` from `project/src/halo_frugal/collect.py` before `POST /v2/search`, and keep that path off unless the run turns it on
-- [ ] T037 [US5] Add fixture tests for stable ordering, a missing address, and a live call that is refused while the flag is off in `project/tests/test_index.py`
+- [X] T034 [US5] Add the hybrid ranker to `project/src/halo_frugal/index_store.py` for the `Page index` piece `hybrid.json` in `specs/001-docs-dataset-pipeline/data-model.md`, keeping order stable for a fixed corpus and query
+- [X] T035 [US5] Implement `python project/scripts/build_index.py` per `specs/001-docs-dataset-pipeline/contracts/cli.md` for `train`, `val`, `test`, and `fresh`
+- [X] T036 [US5] Record a live-search hold on `Crawl manifest.live_search` in `specs/001-docs-dataset-pipeline/data-model.md` from `project/src/halo_frugal/collect.py` before `POST /v2/search`, and keep that path off unless the run turns it on
+- [X] T037 [US5] Add fixture tests for stable ordering, a missing address, and a live call that is refused while the flag is off in `project/tests/test_index.py`
 
 **Checkpoint**: A judge rerun can search and open saved pages without spending credits.
 
@@ -191,9 +191,9 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 ### Implementation for User Story 6
 
-- [ ] T038 [US6] Implement the private upload and the dataset card in `project/src/halo_frugal/export_hub.py`, naming the locked Hub id once it exists, and stating the dataset is for the White Circle Halo Competition
-- [ ] T039 [US6] Implement `python project/scripts/export_dataset.py` per `specs/001-docs-dataset-pipeline/contracts/cli.md`, refusing when the quotation, duplicate, or row-count gate fails, and skipping `project/artifacts/pilot/`
-- [ ] T040 [US6] Add fixture tests for a refused gate, a private upload, and card fields in `project/tests/test_export.py`
+- [X] T038 [US6] Implement the private upload and the dataset card in `project/src/halo_frugal/export_hub.py`, naming the locked Hub id once it exists, and stating the dataset is for the White Circle Halo Competition
+- [X] T039 [US6] Implement `python project/scripts/export_dataset.py` per `specs/001-docs-dataset-pipeline/contracts/cli.md`, refusing when the quotation, duplicate, or row-count gate fails, and skipping `project/artifacts/pilot/`
+- [X] T040 [US6] Add fixture tests for a refused gate, a private upload, and card fields in `project/tests/test_export.py`
 
 **Checkpoint**: Export stays private. `finetune.eval_data` can point at the test split only after this upload exists.
 
@@ -203,9 +203,9 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 **Purpose**: Docs match the commands, and the host test suite is green.
 
-- [ ] T041 [P] Update `specs/001-docs-dataset-pipeline/quickstart.md` so the first commands are the vLLM, Stripe, and DuckDB pilot, followed by the model gate, with published generation after the lock
-- [ ] T042 [P] Re-read `specs/001-docs-dataset-pipeline/checklists/requirements.md` and keep every box checked after the doc edits from T024, T031, and T041
-- [ ] T043 Run `python -m unittest discover -s project/tests` and confirm the diff does not touch `halo/`, `scripts/`, `examples/`, `pyproject.toml`, or `uv.lock`
+- [X] T041 [P] Update `specs/001-docs-dataset-pipeline/quickstart.md` so the first commands are the vLLM, Stripe, and DuckDB pilot, followed by the model gate, with published generation after the lock
+- [X] T042 [P] Re-read `specs/001-docs-dataset-pipeline/checklists/requirements.md` and keep every box checked after the doc edits from T024, T031, and T041
+- [X] T043 Run `python -m unittest discover -s project/tests` and confirm the diff does not touch `halo/`, `scripts/`, `examples/`, `pyproject.toml`, or `uv.lock`
 
 ---
 

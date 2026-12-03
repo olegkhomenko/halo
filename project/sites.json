@@ -15,6 +15,15 @@
     "abstention": 2
   },
   "live_search_credits": 2,
+  "gate_sites": ["tgi", "ray"],
+  "gate_page_limit": 20,
+  "gate_rows": 20,
+  "gate_quotas": {
+    "exact_parameter": 7,
+    "multi_hop": 6,
+    "troubleshooting": 5,
+    "abstention": 2
+  },
   "slots": [
     {"domain": "llm-inference", "site": "vllm", "split": "train", "root_url": "https://docs.vllm.ai", "backup_url": null, "page_limit": 110},
     {"domain": "llm-inference", "site": "ollama", "split": "train", "root_url": "https://docs.ollama.com", "backup_url": null, "page_limit": 110},
