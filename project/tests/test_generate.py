@@ -1,0 +1,276 @@
+"""Writer tests. The chat client is a fake transport, not a live endpoint."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "project" / "src"))
+
+from halo_frugal.envfile import NEBIUS_BASE_URL, load_dotenv, resolve_writer_settings  # noqa: E402
+from halo_frugal.generate import (  # noqa: E402
+    ChatCompletionsClient,
+    generate_pilot,
+    refuse_published,
+    verify_record,
+)
+from halo_frugal.schema import SavedPage, content_hash, empty_manifest, utc_now  # noqa: E402
+from halo_frugal.sites import load_matrix  # noqa: E402
+from halo_frugal.verify import RecordCheckError  # noqa: E402
+
+URL_A = "https://docs.vllm.ai/usage/limits"
+URL_B = "https://docs.vllm.ai/usage/errors"
+QUOTE_A = "The default request timeout is 30 seconds for the public API."
+QUOTE_B = "The error code E_RATE_LIMIT means the client must wait and retry."
+PAGE_A = f"# Limits\n\n{QUOTE_A}\n\nThe public API guide is the source for this limit.\n"
+PAGE_B = f"# Errors\n\n{QUOTE_B}\n\nThe public API guide is the source for this error.\n"
+
+
+def _page(url: str, markdown: str) -> SavedPage:
+    text = markdown if markdown.endswith("\n") else markdown + "\n"
+    return SavedPage(
+        url=url,
+        domain="llm-inference",
+        site="vllm",
+        status_code=200,
+        markdown=text,
+        kept=True,
+        drop_reason=None,
+        content_hash=content_hash(text),
+        fetched_at=utc_now(),
+    )
+
+
+def _plant(raw: Path, pages: list[SavedPage]) -> None:
+    directory = raw / "llm-inference" / "vllm"
+    directory.mkdir(parents=True)
+    payload = {"pages": [page.to_json() for page in pages]}
+    (directory / "pages.json").write_text(json.dumps(payload), encoding="utf-8")
+    manifest = empty_manifest(10000, 3400)
+    manifest["sites"] = [
+        {
+            "domain": "llm-inference",
+            "site": "vllm",
+            "active": True,
+            "storage": "llm-inference/vllm",
+        }
+    ]
+    (raw / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def _records() -> list[dict]:
+    rows = []
+    for index in range(7):
+        rows.append(
+            {
+                "question_type": "exact_parameter",
+                "question": f"What is the documented default request timeout number {index} for this API?",
+                "answer": "30 seconds",
+                "required_facts": ["30 seconds"],
+                "gold_quotes": [{"url": URL_A, "quote": QUOTE_A}],
+                "is_answerable": True,
+            }
+        )
+    for index in range(6):
+        rows.append(
+            {
+                "question_type": "multi_hop",
+                "question": f"How do the documented timeout and the rate limit error interact in case {index}?",
+                "answer": "The timeout is 30 seconds and the error is E_RATE_LIMIT.",
+                "required_facts": ["30 seconds", "E_RATE_LIMIT"],
+                "gold_quotes": [
+                    {"url": URL_A, "quote": QUOTE_A},
+                    {"url": URL_B, "quote": QUOTE_B},
+                ],
+                "is_answerable": True,
+            }
+        )
+    for index in range(5):
+        rows.append(
+            {
+                "question_type": "troubleshooting",
+                "question": f"What does the documented rate limit error require the client to do in note {index}?",
+                "answer": "Wait and retry.",
+                "required_facts": ["E_RATE_LIMIT"],
+                "gold_quotes": [{"url": URL_B, "quote": QUOTE_B}],
+                "is_answerable": True,
+            }
+        )
+    for index in range(2):
+        rows.append(
+            {
+                "question_type": "abstention",
+                "question": f'Where does the documentation define "missing_token_{index}" for this public API?',
+                "answer": "The documentation does not contain the fact.",
+                "required_facts": [],
+                "gold_quotes": [],
+                "gold_urls": [URL_A],
+                "is_answerable": False,
+            }
+        )
+    return rows
+
+
+class CountingTransport:
+    def __init__(self, content: str) -> None:
+        self.content = content
+        self.calls = 0
+        self.urls: list[str] = []
+        self.models: list[str] = []
+
+    def __call__(self, url: str, body: dict, headers: dict) -> tuple[int, dict]:
+        self.calls += 1
+        self.urls.append(url)
+        self.models.append(body["model"])
+        assert body["temperature"] == 0
+        assert headers["Authorization"].startswith("Bearer ")
+        return 200, {"choices": [{"message": {"content": self.content}}]}
+
+
+class GenerateTests(unittest.TestCase):
+    def test_writer_settings_prefer_overrides_then_nebius(self) -> None:
+        custom = resolve_writer_settings(
+            {
+                "OPENAI_BASE_URL": "https://openrouter.ai/api/v1",
+                "LLM_API_KEY": "from-llm",
+                "NEBIUS_API_KEY": "from-nebius",
+                "LLM_MODEL": "mistral-small",
+            }
+        )
+        self.assertEqual(custom.base_url, "https://openrouter.ai/api/v1/")
+        self.assertEqual(custom.api_key, "from-llm")
+        self.assertEqual(custom.model, "mistral-small")
+        default = resolve_writer_settings({"NEBIUS_API_KEY": "from-nebius", "LLM_MODEL": "Qwen/Qwen3-4B"})
+        self.assertEqual(default.base_url, NEBIUS_BASE_URL)
+        self.assertEqual(default.api_key, "from-nebius")
+
+    def test_dotenv_does_not_override_the_process(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".env"
+            path.write_text("HALO_FRUGAL_TEST_KEY=from-file\n", encoding="utf-8")
+            os.environ["HALO_FRUGAL_TEST_KEY"] = "from-env"
+            try:
+                load_dotenv(path)
+                self.assertEqual(os.environ["HALO_FRUGAL_TEST_KEY"], "from-env")
+            finally:
+                os.environ.pop("HALO_FRUGAL_TEST_KEY", None)
+
+    def test_pilot_quotas_cache_and_no_train_file(self) -> None:
+        matrix = load_matrix()
+        slot = matrix.slot_by_site("vllm")
+        content = json.dumps({"records": _records()})
+        transport = CountingTransport(content)
+        client = ChatCompletionsClient(
+            resolve_writer_settings({"NEBIUS_API_KEY": "test-key", "LLM_MODEL": "unit-model"}),
+            transport=transport,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw"
+            artifacts = root / "artifacts"
+            _plant(raw, [_page(URL_A, PAGE_A), _page(URL_B, PAGE_B)])
+            code = generate_pilot(
+                slots=(slot,),
+                matrix=matrix,
+                raw_root=raw,
+                artifacts_root=artifacts,
+                client=client,
+                seed=0,
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(transport.calls, 1)
+            self.assertEqual(transport.urls, ["https://api.tokenfactory.nebius.com/v1/chat/completions"])
+            self.assertEqual(transport.models, ["unit-model"])
+            lines = (artifacts / "pilot" / "vllm.jsonl").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 20)
+            counts: dict[str, int] = {}
+            for line in lines:
+                record = json.loads(line)
+                counts[record["question_type"]] = counts.get(record["question_type"], 0) + 1
+                self.assertEqual(record["split"], "train")
+                verify_record(record, {URL_A: _page(URL_A, PAGE_A).markdown, URL_B: _page(URL_B, PAGE_B).markdown})
+            self.assertEqual(counts, {"exact_parameter": 7, "multi_hop": 6, "troubleshooting": 5, "abstention": 2})
+            self.assertFalse((artifacts / "dataset" / "train.jsonl").exists())
+            again = generate_pilot(
+                slots=(slot,),
+                matrix=matrix,
+                raw_root=raw,
+                artifacts_root=artifacts,
+                client=client,
+                seed=0,
+            )
+            self.assertEqual(again, 0)
+            self.assertEqual(transport.calls, 1)
+
+    def test_bad_quote_and_present_abstention_fact_are_rejected(self) -> None:
+        matrix = load_matrix()
+        slot = matrix.slot_by_site("vllm")
+        rows = _records()
+        rows[0]["gold_quotes"] = [
+            {
+                "url": URL_A,
+                "quote": "This sentence is long enough to be a quote and is not on the page.",
+            }
+        ]
+        rows[-1]["question"] = 'Where does the documentation define "E_RATE_LIMIT" for this public API?'
+        transport = CountingTransport(json.dumps({"records": rows}))
+        client = ChatCompletionsClient(
+            resolve_writer_settings({"LLM_API_KEY": "k", "LLM_MODEL": "unit-model", "OPENAI_BASE_URL": "https://example.test/v1"}),
+            transport=transport,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            raw = root / "raw"
+            artifacts = root / "artifacts"
+            _plant(raw, [_page(URL_A, PAGE_A), _page(URL_B, PAGE_B)])
+            code = generate_pilot(
+                slots=(slot,),
+                matrix=matrix,
+                raw_root=raw,
+                artifacts_root=artifacts,
+                client=client,
+                seed=1,
+            )
+            self.assertEqual(code, 1)
+            self.assertFalse((artifacts / "pilot" / "vllm.jsonl").exists())
+            report = json.loads((artifacts / "pilot" / "shortfall.json").read_text(encoding="utf-8"))
+            self.assertIn("vllm", report)
+            self.assertTrue(any("exact_parameter" in item or "quote" in item for item in report["vllm"]))
+            self.assertTrue(any("abstention" in item or "appears" in item for item in report["vllm"]))
+            self.assertFalse((artifacts / "dataset" / "train.jsonl").exists())
+
+    def test_published_splits_are_refused_without_a_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            message = refuse_published(Path(tmp))
+        self.assertIn("refused", message)
+        script = ROOT / "project" / "scripts" / "generate_dataset.py"
+        # Importing the script must not open a network connection.
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("generate_dataset_script", script)
+        assert spec and spec.loader
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as tmp:
+            code = module.main(["--splits", "train"], artifacts_root=Path(tmp))
+        self.assertEqual(code, 1)
+
+    def test_verify_names_a_bad_quote(self) -> None:
+        record = _records()[0]
+        record["id"] = "deadbeef1234"
+        record["gold_quotes"] = [
+            {"url": URL_A, "quote": "This sentence is long enough to be a quote and is not on the page."}
+        ]
+        record["gold_urls"] = [URL_A]
+        with self.assertRaises(RecordCheckError) as caught:
+            verify_record(record, {URL_A: PAGE_A, URL_B: PAGE_B})
+        self.assertIn("deadbeef1234", str(caught.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

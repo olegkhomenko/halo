@@ -114,3 +114,7 @@ keys/
 
 # Halo Competition: raw agent sessions stay out of git; the manifest says where the redacted archive goes
 /trajectories/
+
+# Halo-Frugal pipeline outputs (raw pages and generated datasets)
+project/raw_crawl/
+project/artifacts/

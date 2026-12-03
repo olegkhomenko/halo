@@ -43,9 +43,9 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 **Purpose**: Ignore generated trees and land the package the pilot imports.
 
-- [ ] T001 Add `project/raw_crawl/` and `project/artifacts/` to `.gitignore` so FR-005 holds before any crawl
-- [ ] T002 Create `project/src/halo_frugal/__init__.py`, `project/scripts/`, `project/tests/fixtures/`, and `project/configs/` per the source tree in `specs/001-docs-dataset-pipeline/plan.md`
-- [ ] T003 [P] Write the 28-slot matrix in `project/sites.json`, including `pilot_sites` `vllm`, `stripe`, and `duckdb`, from the site table in `specs/001-docs-dataset-pipeline/spec.md` and `Site slot.domain`, `Site slot.site`, `Site slot.split`, `Site slot.root_url`, `Site slot.backup_url`, `Site slot.page_limit`, `Site slot.include_prefixes`, and `Site slot.extra_exclude_segments` in `specs/001-docs-dataset-pipeline/data-model.md`
+- [X] T001 Add `project/raw_crawl/` and `project/artifacts/` to `.gitignore` so FR-005 holds before any crawl
+- [X] T002 Create `project/src/halo_frugal/__init__.py`, `project/scripts/`, `project/tests/fixtures/`, and `project/configs/` per the source tree in `specs/001-docs-dataset-pipeline/plan.md`
+- [X] T003 [P] Write the 28-slot matrix in `project/sites.json`, including `pilot_sites` `vllm`, `stripe`, and `duckdb`, from the site table in `specs/001-docs-dataset-pipeline/spec.md` and `Site slot.domain`, `Site slot.site`, `Site slot.split`, `Site slot.root_url`, `Site slot.backup_url`, `Site slot.page_limit`, `Site slot.include_prefixes`, and `Site slot.extra_exclude_segments` in `specs/001-docs-dataset-pipeline/data-model.md`
 
 ---
 
@@ -53,9 +53,9 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 **Purpose**: Types, matrix loader, and local lookup shared by every story. No story starts before this checkpoint.
 
-- [ ] T004 Implement page, manifest, and question-record types in `project/src/halo_frugal/schema.py` to match `specs/001-docs-dataset-pipeline/contracts/record.schema.json` and these `specs/001-docs-dataset-pipeline/data-model.md` fields: `Saved page.url`, `Saved page.domain`, `Saved page.site`, `Saved page.status_code`, `Saved page.markdown`, `Saved page.kept`, `Saved page.drop_reason`, `Saved page.content_hash`, `Saved page.fetched_at`, `Crawl manifest.budget_credits`, `Crawl manifest.matrix_cap_credits`, `Crawl manifest.spent_credits`, `Crawl manifest.sites`, `Crawl manifest.pilot`, `Crawl manifest.writer_freeze`, `Crawl manifest.live_search`, `Question record.id`, `Question record.domain`, `Question record.site`, `Question record.split`, `Question record.question_type`, `Question record.question`, `Question record.answer`, `Question record.required_facts`, `Question record.gold_urls`, `Question record.gold_quotes`, `Question record.is_answerable`
-- [ ] T005 [P] Load and validate slots in `project/src/halo_frugal/sites.py`, including pilot selection and the backup rule, using `Site slot.domain`, `Site slot.site`, `Site slot.split`, `Site slot.root_url`, `Site slot.backup_url`, `Site slot.page_limit`, `Site slot.include_prefixes`, and `Site slot.extra_exclude_segments` from `specs/001-docs-dataset-pipeline/data-model.md`
-- [ ] T006 [P] Implement deterministic `search_docs` and `open_page` in `project/src/halo_frugal/index_store.py` for the `Page index` pieces `documents.json` and `bm25.json` in `specs/001-docs-dataset-pipeline/data-model.md`
+- [X] T004 Implement page, manifest, and question-record types in `project/src/halo_frugal/schema.py` to match `specs/001-docs-dataset-pipeline/contracts/record.schema.json` and these `specs/001-docs-dataset-pipeline/data-model.md` fields: `Saved page.url`, `Saved page.domain`, `Saved page.site`, `Saved page.status_code`, `Saved page.markdown`, `Saved page.kept`, `Saved page.drop_reason`, `Saved page.content_hash`, `Saved page.fetched_at`, `Crawl manifest.budget_credits`, `Crawl manifest.matrix_cap_credits`, `Crawl manifest.spent_credits`, `Crawl manifest.sites`, `Crawl manifest.pilot`, `Crawl manifest.writer_freeze`, `Crawl manifest.live_search`, `Question record.id`, `Question record.domain`, `Question record.site`, `Question record.split`, `Question record.question_type`, `Question record.question`, `Question record.answer`, `Question record.required_facts`, `Question record.gold_urls`, `Question record.gold_quotes`, `Question record.is_answerable`
+- [X] T005 [P] Load and validate slots in `project/src/halo_frugal/sites.py`, including pilot selection and the backup rule, using `Site slot.domain`, `Site slot.site`, `Site slot.split`, `Site slot.root_url`, `Site slot.backup_url`, `Site slot.page_limit`, `Site slot.include_prefixes`, and `Site slot.extra_exclude_segments` from `specs/001-docs-dataset-pipeline/data-model.md`
+- [X] T006 [P] Implement deterministic `search_docs` and `open_page` in `project/src/halo_frugal/index_store.py` for the `Page index` pieces `documents.json` and `bm25.json` in `specs/001-docs-dataset-pipeline/data-model.md`
 
 **Checkpoint**: Schema, sites, and local lookup import on the host with no network.
 
@@ -69,11 +69,11 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 ### Implementation for User Story 1
 
-- [ ] T007 [P] [US1] Implement map, scrape, and the injectable transport in `project/src/halo_frugal/firecrawl_client.py` per `specs/001-docs-dataset-pipeline/contracts/firecrawl.md`
-- [ ] T008 [P] [US1] Implement cleaning in `project/src/halo_frugal/clean.py`, dropping pages by `Saved page.drop_reason` and keeping headings, code, tables, feature flags, and `Saved page.url` as `specs/001-docs-dataset-pipeline/data-model.md` defines
-- [ ] T009 [US1] Implement resume, the 3,400-credit cap, excluded-path skips, and backup substitution in `project/src/halo_frugal/collect.py`, writing `Crawl manifest.spent_credits`, `Crawl manifest.sites`, and `Crawl manifest.pilot` from `specs/001-docs-dataset-pipeline/data-model.md`
-- [ ] T010 [US1] Implement `python project/scripts/crawl_matrix.py` with `--pilot` for `vllm`, `stripe`, and `duckdb` per `specs/001-docs-dataset-pipeline/contracts/cli.md`, writing `project/raw_crawl/` and refusing a fetch that would pass the cap
-- [ ] T011 [US1] Add fixture tests for the path filter, credit cap, resume, and backup rule in `project/tests/test_collect.py` using a fake transport and `project/tests/fixtures/`
+- [X] T007 [P] [US1] Implement map, scrape, and the injectable transport in `project/src/halo_frugal/firecrawl_client.py` per `specs/001-docs-dataset-pipeline/contracts/firecrawl.md`
+- [X] T008 [P] [US1] Implement cleaning in `project/src/halo_frugal/clean.py`, dropping pages by `Saved page.drop_reason` and keeping headings, code, tables, feature flags, and `Saved page.url` as `specs/001-docs-dataset-pipeline/data-model.md` defines
+- [X] T009 [US1] Implement resume, the 3,400-credit cap, excluded-path skips, and backup substitution in `project/src/halo_frugal/collect.py`, writing `Crawl manifest.spent_credits`, `Crawl manifest.sites`, and `Crawl manifest.pilot` from `specs/001-docs-dataset-pipeline/data-model.md`
+- [X] T010 [US1] Implement `python project/scripts/crawl_matrix.py` with `--pilot` for `vllm`, `stripe`, and `duckdb` per `specs/001-docs-dataset-pipeline/contracts/cli.md`, writing `project/raw_crawl/` and refusing a fetch that would pass the cap
+- [X] T011 [US1] Add fixture tests for the path filter, credit cap, resume, and backup rule in `project/tests/test_collect.py` using a fake transport and `project/tests/fixtures/`
 
 **Checkpoint**: `python project/scripts/crawl_matrix.py --pilot` is the first Firecrawl run. Published matrix collection can wait.
 
@@ -87,10 +87,10 @@ After the pilot looks right, build the scorer (User Story 7) and run the model g
 
 ### Implementation for User Story 2
 
-- [ ] T012 [US2] Implement the quotation and abstention checks in `project/src/halo_frugal/verify.py` for `Question record.gold_quotes`, `Question record.required_facts`, `Question record.gold_urls`, and `Question record.is_answerable` in `specs/001-docs-dataset-pipeline/data-model.md`
-- [ ] T013 [US2] Implement the writer client, the cache, and the per-site quotas in `project/src/halo_frugal/generate.py`, using the `Writer cache` key rules in `specs/001-docs-dataset-pipeline/data-model.md`, and refuse published `train`, `val`, and `test` output until a locked model-gate decision exists
-- [ ] T014 [US2] Implement `python project/scripts/generate_dataset.py --pilot` per `specs/001-docs-dataset-pipeline/contracts/cli.md` so the three pilot sites write 20 rows each under `project/artifacts/pilot/` and do not write `project/artifacts/dataset/train.jsonl`
-- [ ] T015 [US2] Add fixture tests for quotas, quote rejection, abstention rejection, cache hits, and the published-split refusal in `project/tests/test_generate.py`
+- [X] T012 [US2] Implement the quotation and abstention checks in `project/src/halo_frugal/verify.py` for `Question record.gold_quotes`, `Question record.required_facts`, `Question record.gold_urls`, and `Question record.is_answerable` in `specs/001-docs-dataset-pipeline/data-model.md`
+- [X] T013 [US2] Implement the writer client, the cache, and the per-site quotas in `project/src/halo_frugal/generate.py`, using the `Writer cache` key rules in `specs/001-docs-dataset-pipeline/data-model.md`, and refuse published `train`, `val`, and `test` output until a locked model-gate decision exists
+- [X] T014 [US2] Implement `python project/scripts/generate_dataset.py --pilot` per `specs/001-docs-dataset-pipeline/contracts/cli.md` so the three pilot sites write 20 rows each under `project/artifacts/pilot/` and do not write `project/artifacts/dataset/train.jsonl`
+- [X] T015 [US2] Add fixture tests for quotas, quote rejection, abstention rejection, cache hits, and the published-split refusal in `project/tests/test_generate.py`
 - [ ] T016 [US2] Implement published-split generation in `project/scripts/generate_dataset.py` for `train`, `val`, and `test`, requiring `Crawl manifest.writer_freeze` from `specs/001-docs-dataset-pipeline/data-model.md` and the locked Hub id from User Story 8. Do not run this command before that lock
 
 **Checkpoint**: `python project/scripts/generate_dataset.py --pilot` is the first Nebius writer run. Stop there and inspect the 60 pilot rows before the full matrix.
