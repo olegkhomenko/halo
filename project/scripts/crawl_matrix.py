@@ -20,7 +20,11 @@ def main(argv: list[str] | None = None, *, client: FirecrawlClient | None = None
     parser = argparse.ArgumentParser(description="Collect the documentation matrix or the pilot sites.")
     parser.add_argument("--sites", default="", help="Comma-separated site ids. Ignored when --pilot is set.")
     parser.add_argument("--pilot", action="store_true", help="Collect vllm, stripe, and duckdb at 40 pages each.")
+    parser.add_argument("--page-limit", type=int, default=None, help="Override the slot page limit for this run.")
     args = parser.parse_args(argv)
+    if args.page_limit is not None and args.page_limit < 1:
+        print("--page-limit must be at least 1", file=sys.stderr)
+        return 1
     matrix = load_matrix()
     site_ids = [site for site in args.sites.split(",") if site] or None
     slots = matrix.select(site_ids, pilot=args.pilot)
@@ -32,7 +36,12 @@ def main(argv: list[str] | None = None, *, client: FirecrawlClient | None = None
             return 1
         client = FirecrawlClient(api_key)
     root = raw_root or RAW_ROOT
-    limit = matrix.pilot_page_limit if args.pilot else None
+    if args.page_limit is not None:
+        limit = args.page_limit
+    elif args.pilot:
+        limit = matrix.pilot_page_limit
+    else:
+        limit = None
     try:
         manifest = collect_matrix(slots, matrix, root, client, pilot=args.pilot, page_limit=limit)
     except CreditCapError as exc:

@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  Dec 1–10 · $400k in prizes ($250k in cash) · $5M in compute and API credits
+  Dec 1–13 · $400k in prizes ($250k in cash) · $5M in compute and API credits
 </p>
 
 <p align="center">
@@ -25,16 +25,17 @@ The [Competition Terms](https://whitecircle.com/halo/competition/terms.md) are t
 | When | What |
 |---|---|
 | Dec 1 | The competition opens |
-| Dec 10, 11:59 PM CET (10:59 PM UTC) | Cutoff. Your final code must be in your public fork before this time |
+| Dec 13, 11:59 PM CET (10:59 PM UTC) | Cutoff. Your final code must be in your public fork before this time |
 | Dec 11–17 | We rerun and judge every submission |
 | Dec 18 | Winners are announced |
 
-You do not have to be around for all ten days. What counts is that your final code is in your public fork, and runs, before the cutoff.
+You do not have to be around for all thirteen days. What counts is that your final code is in your public fork, and runs, before the cutoff.
 
 ## Changes since Dec 1
 
 The branch can gain commits while the competition runs. Each line names a change to what you do, with the time of its commit in UTC:
 
+- Dec 7: the competition page moved the close from Dec 10 to Dec 13. The page does not publish a new clock, so this copy keeps 11:59 PM CET (10:59 PM UTC). The same page still lists judging as Dec 11–17.
 - Dec 1, 10:02: the reference benchmarks landed, with [Measuring an optimization](#measuring-an-optimization).
 - Dec 1, 12:29: the reference benchmarks are optional. The judges use them, and a change no row shows is measured with a benchmark of your own, described in sections 2 and 3 of the manifest.
 - Dec 1, 14:06: the App copies up to 50 branches of a repository, not 20, and the public fork no longer has a Dec 8 date. It has to exist, with the App on it, before the cutoff.
@@ -214,7 +215,7 @@ Before the cutoff:
 2. For a post-training track, make your HuggingFace model and datasets public, with cards that say they are for the White Circle Halo Competition. Post about the project on X with a link to your writeup, and put the post's address in `finetune.post`.
 3. If you skipped the fork at setup, run the setup script again. Then push the branch with your final code and the filled manifest to your public fork (`git push public <branch>`).
 
-Push well before 11:59 PM CET on Dec 10, and push nothing after it, to GitHub or to HuggingFace. The date written in a commit does not count.
+Push well before 11:59 PM CET on Dec 13, and push nothing after it, to GitHub or to HuggingFace. The date written in a commit does not count.
 
 Nothing checks the manifest for you while the competition runs. Read it once more before the cutoff: a misspelled track ID or a field of the wrong type is found only when we judge.
 

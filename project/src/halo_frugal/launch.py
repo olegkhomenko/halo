@@ -251,7 +251,7 @@ def _hf_trainer_job(
     flavor = hf_flavor(gpu, 1)
     secrets = ["HF_TOKEN"]
     if stage == "grpo" and not no_white_circle:
-        secrets.append("WHITECIRCLE_API_KEY")
+        secrets.extend(["WHITECIRCLE_API_KEY", "WHITECIRCLE_ENVIRONMENT_ID"])
     if stage == "smoke":
         remote = sft_remote(model, smoke=True, output_dir=f"/outputs/smoke-{model.key}")
         group: list[str] = []
@@ -262,7 +262,7 @@ def _hf_trainer_job(
         url = "http://${HF_NETWORK_GROUP_PREFIX}vllm:8000"
         remote = grpo_remote(
             model,
-            output_dir=f"/outputs/grpo-{model.key}",
+            output_dir=f"/outputs/grpo-{model.key}-3",
             rollout_url=url,
             no_white_circle=no_white_circle,
         )

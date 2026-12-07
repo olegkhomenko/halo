@@ -288,6 +288,63 @@ class RewardTests(unittest.TestCase):
         self.assertEqual(tool_events[0]["arguments"]["url"], URL)
         self.assertEqual(payload["environment_id"], "env_test")
 
+    def test_tool_events_without_policies_keep_the_message_verdict(self) -> None:
+        class SplitTransport:
+            def __init__(self) -> None:
+                self.calls: list[tuple[str, dict, dict]] = []
+
+            def post_json(self, url: str, headers: dict, payload: dict) -> dict:
+                self.calls.append((url, headers, payload))
+                messages = []
+                tools = []
+                for event in payload["events"]:
+                    if event["type"] == "tool":
+                        tools.append(
+                            {
+                                "event_id": event["event_id"],
+                                "type": "tool",
+                                "status": "completed",
+                                "flagged": False,
+                                "policies": {},
+                                "note": "No policies or metrics were selected for this Event",
+                            }
+                        )
+                    else:
+                        messages.append(
+                            {
+                                "event_id": event["event_id"],
+                                "type": "message",
+                                "status": "completed",
+                                "flagged": False,
+                                "policies": {"quote": {"flagged": False, "name": "Fabricated quote"}},
+                            }
+                        )
+                return {"messages": messages, "tools": tools}
+
+        messages = [
+            {"role": "user", "content": "What is the timeout?"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {"name": "open_page", "arguments": json.dumps({"url": URL})},
+                    }
+                ],
+            },
+            {"role": "tool", "name": "open_page", "tool_call_id": "call_1", "content": PAGE},
+            {"role": "assistant", "content": "30 seconds"},
+        ]
+        flags = check_white_circle(
+            messages,
+            transport=SplitTransport(),
+            api_key="secret-key",
+            environment_id="env_test",
+        )
+        self.assertEqual(flags, [])
+
     def test_requests_chunk_at_fifty_under_one_session(self) -> None:
         transport = FakeTransport()
         messages = [{"role": "assistant", "content": f"turn {index}"} for index in range(51)]

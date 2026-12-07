@@ -69,6 +69,24 @@ def normalize_call(name: str, arguments: Any, raw: str) -> ToolCall:
     return ToolCall(name="open_page", arguments={"url": url}, parsed=True, raw=raw)
 
 
+def render_tool_call(name: str, arguments: dict[str, Any]) -> str:
+    """The assistant text the scorer parses and the warm-up traces teach."""
+    payload = {"tool": name, "arguments": arguments}
+    return "<tool_call>\n" + json.dumps(payload, ensure_ascii=False) + "\n</tool_call>"
+
+
+def assistant_history(turn: ModelTurn) -> str:
+    """Assistant text to put back into the next turn, including the tool call."""
+    blocks = [
+        render_tool_call(call.name, call.arguments) for call in turn.tool_calls if call.parsed
+    ]
+    if not blocks:
+        blocks = [call.raw for call in turn.tool_calls if call.raw]
+    if turn.content.strip():
+        blocks.append(turn.content.strip())
+    return "\n".join(blocks)
+
+
 def parse_tool_text(content: str) -> ToolCall | None:
     text = content.strip()
     if not text.startswith("{"):
@@ -122,6 +140,7 @@ def run_episode(
         if not pending:
             answer = turn.content
             break
+        messages.append({"role": "assistant", "content": assistant_history(turn)})
         for call in pending:
             tool_calls += 1
             calls.append({"name": call.name, "parsed": call.parsed, "arguments": call.arguments})

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 import tempfile
@@ -19,6 +20,15 @@ from halo_frugal.sites import load_matrix  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures" / "docs_page.md"
 SECRET = "super-secret-firecrawl"
+
+
+def _load_script(name: str):
+    script = ROOT / "project" / "scripts" / name
+    spec = importlib.util.spec_from_file_location(name.replace(".py", "_under_test"), script)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _body(number: int) -> str:
@@ -136,6 +146,28 @@ class CollectTests(unittest.TestCase):
             self.assertEqual(active[0]["role"], "backup")
             self.assertTrue(active[0]["storage"].endswith("__backup"))
             self.assertGreaterEqual(active[0]["pages_kept"], 3)
+
+    def test_page_limit_flag_caps_scrapes(self) -> None:
+        matrix = load_matrix()
+        slot = matrix.slot_by_site("modal")
+        self.assertEqual(slot.page_limit, 110)
+        links = [f"https://modal.com/docs/guide/page-{index:02d}" for index in range(45)]
+        scrapes = {url: {"status": 200, "markdown": _body(index)} for index, url in enumerate(links)}
+        transport = FakeTransport({slot.root_url: links}, scrapes)
+        client = FirecrawlClient(SECRET, transport=transport, sleeper=lambda _seconds: None)
+        crawl = _load_script("crawl_matrix.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            code = crawl.main(
+                ["--sites", "modal", "--page-limit", "40"],
+                client=client,
+                raw_root=Path(tmp),
+            )
+        self.assertEqual(code, 0)
+        scraped = [url for path, url in transport.calls if path.endswith("/v2/scrape")]
+        self.assertEqual(len(scraped), 40)
+        refused = crawl.main(["--sites", "modal", "--page-limit", "0"], client=client, raw_root=Path(tmp))
+        self.assertEqual(refused, 1)
+        self.assertEqual(len(scraped), 40)
 
     def test_thin_slot_without_backup_is_blocked(self) -> None:
         matrix = replace(load_matrix(), min_kept_pages=3)

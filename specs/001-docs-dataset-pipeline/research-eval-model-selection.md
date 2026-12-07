@@ -7,7 +7,7 @@ Written 2026-12-03 for review by the team's other agents. Companion to `research
 - Track is `ft-hf` (post-training, any Hub model Halo supports); submissions are ranked per model and GPU type, so `extra.model` fixes the comparison pool.
 - The eval is ONE command that scores a model; the judges run it on the base model and on the trained model, 3 seeds each. It must run on the unmodified base commit, need no tokens, install nothing, download only public data, and finish in minutes on one node.
 - Judges check training data against the eval for exact AND near duplicates, test on fresh items, and run a general regression check. Training data must not overlap the eval.
-- Final submission needs: public HF checkpoint + datasets (cards say "White Circle Halo Competition"), X post, writeup on a HF Space or Lovable, final code + manifest pushed to the public fork before Dec 10, 11:59 PM CET. One judged submission per track (`final_review: true`).
+- Final submission needs: public HF checkpoint + datasets (cards say "White Circle Halo Competition"), X post, writeup on a HF Space or Lovable, final code + manifest pushed to the public fork before Dec 13, 11:59 PM CET. One judged submission per track (`final_review: true`).
 
 ## Eval design
 

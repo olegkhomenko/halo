@@ -9,18 +9,27 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import urllib.request
 from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 from halo_frugal.envfile import WriterSettings
 from halo_frugal.schema import SavedPage, content_hash, record_id, utc_now
 from halo_frugal.sites import Matrix, Slot
 from halo_frugal.verify import RecordCheckError, verify_record
 
-PROMPT_VERSION = "pilot-1"
+PROMPT_VERSION = "pilot-2"
 PUBLISHED_PROMPT_VERSION = "published-1"
+SLICE_PROMPT_VERSION = "slice-1"
+WRITER_SKIP_SEGMENTS = frozenset({"reference", "api", "api-reference", "_modules", "generated"})
+# Kimi K3.1 Pro accepts 1,048,576 tokens. This character budget stays under that cap.
+WRITER_INPUT_CHAR_BUDGET = 2_800_000
+# Kimi K3.1 Pro always reasons. A short output cap returns an empty answer.
+WRITER_MAX_TOKENS = 32000
+WRITER_REASONING_EFFORT = "low"
 TRAIN_QUOTAS = {
     "exact_parameter": 63,
     "multi_hop": 54,
@@ -44,6 +53,22 @@ Transport = Callable[[str, dict[str, Any], dict[str, str]], tuple[int, dict[str,
 
 class WriterError(RuntimeError):
     """The writer response could not be used."""
+
+
+def _error_detail(payload: Any) -> str:
+    if not isinstance(payload, dict):
+        return ""
+    error = payload.get("error")
+    if isinstance(error, dict):
+        detail = str(error.get("message") or error.get("type") or "")
+    elif error:
+        detail = str(error)
+    else:
+        detail = ""
+    detail = detail.strip()
+    if not detail:
+        return ""
+    return f": {detail[:300]}"
 
 
 def locked_hub_id(artifacts_root: Path) -> str | None:
@@ -101,11 +126,61 @@ def quotas_for_split(split: str) -> dict[str, int]:
 
 
 def _urllib_transport(url: str, body: dict[str, Any], headers: dict[str, str]) -> tuple[int, dict[str, Any]]:
-    payload = json.dumps(body).encode("utf-8")
-    request = urllib.request.Request(url, data=payload, headers=headers, method="POST")
-    with urllib.request.urlopen(request, timeout=120) as response:
-        raw = response.read().decode("utf-8")
-        return response.status, json.loads(raw) if raw else {}
+    import time
+    import urllib.error
+
+    stream_body = dict(body)
+    stream_body["stream"] = True
+    payload = json.dumps(stream_body).encode("utf-8")
+    delays = (5, 15, 30)
+    last_exc: Exception | None = None
+    for attempt in range(len(delays) + 1):
+        request = urllib.request.Request(url, data=payload, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=600) as response:
+                ctype = response.headers.get("Content-Type", "")
+                if "text/event-stream" not in ctype:
+                    raw = response.read().decode("utf-8")
+                    return response.status, json.loads(raw) if raw else {}
+                parts: list[str] = []
+                for raw_line in response:
+                    line = raw_line.decode("utf-8", errors="replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    chunk_str = line[5:].strip()
+                    if not chunk_str or chunk_str == "[DONE]":
+                        continue
+                    try:
+                        chunk = json.loads(chunk_str)
+                    except json.JSONDecodeError:
+                        continue
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    piece = delta.get("content")
+                    if piece:
+                        parts.append(piece)
+                return response.status, {"choices": [{"message": {"content": "".join(parts)}}]}
+        except urllib.error.HTTPError as exc:
+            if exc.code in (429, 500, 502, 503, 504) and attempt < len(delays):
+                time.sleep(delays[attempt])
+                last_exc = exc
+                continue
+            raw = exc.read().decode("utf-8", errors="replace")
+            try:
+                err_payload = json.loads(raw) if raw else {}
+            except json.JSONDecodeError:
+                err_payload = {"error": raw}
+            return exc.code, err_payload
+        except (TimeoutError, urllib.error.URLError, OSError) as exc:
+            last_exc = exc
+            if attempt < len(delays):
+                time.sleep(delays[attempt])
+                continue
+            raise
+    assert last_exc is not None
+    raise last_exc
 
 
 class ChatCompletionsClient:
@@ -120,6 +195,8 @@ class ChatCompletionsClient:
         body = {
             "model": self.settings.model,
             "temperature": 0,
+            "max_tokens": WRITER_MAX_TOKENS,
+            "reasoning_effort": WRITER_REASONING_EFFORT,
             "messages": messages,
         }
         headers = {
@@ -128,11 +205,43 @@ class ChatCompletionsClient:
         }
         status, payload = self._transport(url, body, headers)
         if status != 200:
-            raise WriterError(f"writer returned HTTP {status}")
+            raise WriterError(f"writer returned HTTP {status}{_error_detail(payload)}")
         try:
-            return payload["choices"][0]["message"]["content"]
+            content = payload["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise WriterError("writer response has no message content") from exc
+        if not isinstance(content, str) or not content.strip():
+            raise WriterError("writer returned an empty answer")
+        return content
+
+
+_JSON_ESCAPES = set('"\\/bfnrt')
+
+
+def _loosen_json_escapes(text: str) -> str:
+    """Drop backslashes that are not JSON escapes. Writers emit markdown \\_ inside quotes."""
+    out: list[str] = []
+    index = 0
+    while index < len(text):
+        if text[index] != "\\":
+            out.append(text[index])
+            index += 1
+            continue
+        nxt = text[index + 1] if index + 1 < len(text) else ""
+        if nxt in _JSON_ESCAPES:
+            out.append(text[index : index + 2])
+            index += 2
+            continue
+        if (
+            nxt == "u"
+            and index + 6 <= len(text)
+            and all(char in "0123456789abcdefABCDEF" for char in text[index + 2 : index + 6])
+        ):
+            out.append(text[index : index + 6])
+            index += 6
+            continue
+        index += 1
+    return "".join(out)
 
 
 def parse_records(content: str) -> list[dict[str, Any]]:
@@ -141,7 +250,10 @@ def parse_records(content: str) -> list[dict[str, Any]]:
         text = text.split("\n", 1)[-1]
         if text.endswith("```"):
             text = text[: text.rfind("```")]
-    data = json.loads(text)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        data = json.loads(_loosen_json_escapes(text))
     if isinstance(data, dict):
         data = data.get("records", data.get("rows"))
     if not isinstance(data, list):
@@ -151,27 +263,35 @@ def parse_records(content: str) -> list[dict[str, Any]]:
 
 def _messages(slot: Slot, pages: list[SavedPage], seed: int, quotas: dict[str, int]) -> list[dict[str, str]]:
     blocks = [f"URL: {page.url}\n{page.markdown}" for page in sorted(pages, key=lambda page: page.url)]
-    quota_text = ", ".join(f"{count} {name}" for name, count in quotas.items())
+    asked = ", ".join(f"{count + 3} {name}" for name, count in quotas.items())
     system = (
         "You write documentation exam questions. Return one JSON object with a records array. "
+        "Each record has question_type, question, answer, required_facts, and gold_quotes. "
+        "question_type is exact_parameter, multi_hop, troubleshooting, or abstention. "
         "Copy every quote verbatim from the page text under its URL. "
+        "Each quote is at least 40 characters. Do not add backslashes. "
+        "required_facts has 1 to 3 strings, and each string appears inside a quote. "
         "exact_parameter and troubleshooting each have one gold_quotes entry. "
         "multi_hop has gold_quotes from at least two different urls. "
         "abstention has empty required_facts, empty gold_quotes, gold_urls of examined pages, "
         "and the missing fact inside double quotes in the question. "
-        "The abstention answer must say the documentation does not contain the fact. "
-        "Each required fact is a short string that appears inside a quote."
+        "The missing fact must not appear in the pages. "
+        "The abstention answer must say the documentation does not contain the fact."
     )
     user = (
         f"seed: {seed}\ndomain: {slot.domain}\nsite: {slot.site}\nsplit: {slot.split}\n"
-        f"Write these records: {quota_text}.\n\n" + "\n\n".join(blocks)
+        f"Write these records: {asked}.\n\n" + "\n\n".join(blocks)
     )
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
 def normalize_candidate(raw: dict[str, Any], slot: Slot) -> dict[str, Any]:
-    question_type = raw["question_type"]
+    question_type = raw.get("question_type", raw.get("type"))
+    if not isinstance(question_type, str) or not question_type.strip():
+        raise KeyError("question_type")
+    question_type = question_type.strip()
     question = str(raw.get("question", "")).strip()
+    question = question.replace("\u201c", '"').replace("\u201d", '"').replace("\u201e", '"')
     record: dict[str, Any] = {
         "id": record_id(slot.domain, slot.site, question, question_type),
         "domain": slot.domain,
@@ -238,6 +358,35 @@ def _select(records: list[dict[str, Any]], quotas: dict[str, int]) -> tuple[list
     return chosen, problems
 
 
+def pages_for_writer(pages: list[SavedPage]) -> list[SavedPage]:
+    """Drop auto-generated API pages before the writer sees them."""
+    kept: list[SavedPage] = []
+    for page in pages:
+        segments = {part.lower() for part in urlsplit(page.url).path.split("/") if part}
+        if segments & WRITER_SKIP_SEGMENTS:
+            continue
+        kept.append(page)
+    return kept
+
+
+def fit_writer_pages(
+    pages: list[SavedPage],
+    budget: int = WRITER_INPUT_CHAR_BUDGET,
+) -> list[SavedPage]:
+    """Keep every page when the set fits. Otherwise keep the shorter pages that fit."""
+    if sum(len(page.markdown) for page in pages) <= budget:
+        return pages
+    fitted: list[SavedPage] = []
+    total = 0
+    for page in sorted(pages, key=lambda item: (len(item.markdown), item.url)):
+        size = len(page.markdown)
+        if total + size > budget:
+            break
+        fitted.append(page)
+        total += size
+    return fitted
+
+
 def load_kept_pages(directory: Path) -> list[SavedPage]:
     path = directory / "pages.json"
     if not path.is_file():
@@ -257,6 +406,49 @@ def active_directory(raw_root: Path, manifest: dict, slot: Slot) -> Path:
     return raw_root / slot.domain / slot.site
 
 
+def resolve_verbatim_span(text: str, source: str) -> str:
+    """Return the source span that matches text, allowing whitespace to differ."""
+    if text in source:
+        return text
+    tokens = text.split()
+    if not tokens:
+        return text
+    match = re.search(r"\s+".join(re.escape(token) for token in tokens), source)
+    if match is None:
+        return text
+    return match.group(0)
+
+
+def _snap_record(record: dict[str, Any], pages_by_url: dict[str, str]) -> None:
+    quotes = []
+    for entry in record["gold_quotes"]:
+        if not isinstance(entry, dict):
+            quotes.append(entry)
+            continue
+        page = pages_by_url.get(entry.get("url"))
+        quote = entry.get("quote")
+        if isinstance(page, str) and isinstance(quote, str):
+            quote = resolve_verbatim_span(quote, page)
+        quotes.append({**entry, "quote": quote})
+    record["gold_quotes"] = quotes
+    facts = []
+    for fact in record["required_facts"]:
+        if not isinstance(fact, str):
+            facts.append(fact)
+            continue
+        snapped = fact
+        for entry in quotes:
+            quote = entry.get("quote") if isinstance(entry, dict) else None
+            if not isinstance(quote, str):
+                continue
+            candidate = resolve_verbatim_span(fact, quote)
+            if candidate in quote:
+                snapped = candidate
+                break
+        facts.append(snapped)
+    record["required_facts"] = facts
+
+
 def generate_site(
     *,
     slot: Slot,
@@ -272,10 +464,16 @@ def generate_site(
     key = cache_key(client.settings.model, seed, hashes, prompt_version)
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache_path = cache_dir / f"{key}.json"
+    content = ""
     if cache_path.is_file():
-        content = json.loads(cache_path.read_text(encoding="utf-8"))["content"]
-    else:
-        content = client.complete(_messages(slot, pages, seed, quotas))
+        cached = json.loads(cache_path.read_text(encoding="utf-8")).get("content")
+        if isinstance(cached, str) and cached.strip():
+            content = cached
+    if not content:
+        try:
+            content = client.complete(_messages(slot, pages, seed, quotas))
+        except WriterError as exc:
+            return [], [f"{slot.site}: {exc}"]
         cache_path.write_text(json.dumps({"content": content}, ensure_ascii=False) + "\n", encoding="utf-8")
     verified: list[dict[str, Any]] = []
     failures: list[str] = []
@@ -286,6 +484,7 @@ def generate_site(
     for raw in candidates:
         try:
             record = normalize_candidate(raw, slot)
+            _snap_record(record, pages_by_url)
             verify_record(record, pages_by_url)
         except (RecordCheckError, KeyError, TypeError, ValueError) as exc:
             failures.append(str(exc))
@@ -354,6 +553,65 @@ def generate_pilot(
     if stale.is_file():
         stale.unlink()
     return 0
+
+
+def _store_slice_shortfall(slice_dir: Path, failed: dict[str, list[str]], filled: list[str]) -> None:
+    """Keep shortfalls for sites this call did not fill. A filled site drops out."""
+    path = slice_dir / "shortfall.json"
+    current: dict[str, list[str]] = {}
+    if path.is_file():
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            current = {str(key): notes for key, notes in loaded.items() if isinstance(notes, list)}
+    for site in filled:
+        current.pop(site, None)
+    current.update(failed)
+    if not current:
+        if path.is_file():
+            path.unlink()
+        return
+    slice_dir.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
+
+
+def generate_slice(
+    *,
+    slots: tuple[Slot, ...],
+    matrix: Matrix,
+    raw_root: Path,
+    artifacts_root: Path,
+    client: ChatCompletionsClient,
+    seed: int = 0,
+) -> int:
+    """Write one JSONL per named site. Returns 0 when every site fills the pilot quota."""
+    manifest = _load_manifest(raw_root)
+    slice_dir = artifacts_root / "slice"
+    cache_dir = artifacts_root / "writer_cache"
+    shortfalls: dict[str, list[str]] = {}
+    filled: list[str] = []
+    for slot in slots:
+        pages = fit_writer_pages(
+            pages_for_writer(load_kept_pages(active_directory(raw_root, manifest, slot)))
+        )
+        if not pages:
+            shortfalls[slot.site] = ["no kept pages left for the writer"]
+            continue
+        records, notes = generate_site(
+            slot=slot,
+            pages=pages,
+            quotas=matrix.pilot_quotas,
+            seed=seed,
+            client=client,
+            cache_dir=cache_dir,
+            prompt_version=SLICE_PROMPT_VERSION,
+        )
+        if len(records) != matrix.pilot_rows:
+            shortfalls[slot.site] = notes or [f"wrote {len(records)} of {matrix.pilot_rows}"]
+            continue
+        write_jsonl(slice_dir / f"{slot.site}.jsonl", records)
+        filled.append(slot.site)
+    _store_slice_shortfall(slice_dir, shortfalls, filled)
+    return 1 if shortfalls else 0
 
 
 def _load_manifest(raw_root: Path) -> dict[str, Any]:

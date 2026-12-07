@@ -1,0 +1,240 @@
+"""Load one instruct checkpoint and turn its text into search_docs and open_page calls."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+from halo_frugal.eval_agent import TOOL_NAMES, ModelTurn, ToolCall, parse_tool_text
+
+MAX_NEW_TOKENS = 512
+TOOLS = (
+    {
+        "type": "function",
+        "function": {
+            "name": "search_docs",
+            "description": "Search the local documentation index.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string"},
+                    "k": {"type": "integer"},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "open_page",
+            "description": "Open one saved documentation page by URL.",
+            "parameters": {
+                "type": "object",
+                "properties": {"url": {"type": "string"}},
+                "required": ["url"],
+            },
+        },
+    },
+)
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_TOOL_BLOCK = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.DOTALL | re.IGNORECASE)
+
+
+def adapter_base_id(checkpoint: str) -> str | None:
+    """Base Hub id when `checkpoint` is a PEFT adapter directory."""
+    config_path = Path(checkpoint) / "adapter_config.json"
+    if not config_path.is_file():
+        return None
+    data = json.loads(config_path.read_text(encoding="utf-8"))
+    base = data.get("base_model_name_or_path")
+    if isinstance(base, str) and base.strip():
+        return base.strip()
+    return None
+
+
+def resolve_template_messages(messages: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Turn a bare tool result into a user message the instruct template accepts."""
+    resolved = []
+    for message in messages:
+        if message.get("role") != "tool":
+            resolved.append({"role": message["role"], "content": message.get("content") or ""})
+            continue
+        resolved.append({"role": "user", "content": "Tool result:\n" + (message.get("content") or "")})
+    return resolved
+
+
+def _json_objects(text: str) -> list[str]:
+    found: list[str] = []
+    start: int | None = None
+    depth = 0
+    in_string = False
+    escape = False
+    for index, char in enumerate(text):
+        if in_string:
+            if escape:
+                escape = False
+            elif char == "\\":
+                escape = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+            continue
+        if char == "{":
+            if depth == 0:
+                start = index
+            depth += 1
+            continue
+        if char == "}" and depth:
+            depth -= 1
+            if depth == 0 and start is not None:
+                found.append(text[start : index + 1])
+                start = None
+    return found
+
+
+def _call_from_json(blob: str) -> ToolCall | None:
+    try:
+        payload = json.loads(blob)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    arguments = payload.get("arguments", payload.get("args"))
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except json.JSONDecodeError:
+            arguments = None
+        payload = {**payload, "arguments": arguments}
+    name = str(payload.get("tool") or payload.get("name") or "")
+    if name not in TOOL_NAMES and "tool" not in payload and "name" not in payload:
+        return None
+    encoded = json.dumps(payload)
+    return parse_tool_text(encoded)
+
+
+def parse_generation(text: str) -> tuple[str, list[ToolCall]]:
+    """Split one generation into an answer and tool calls. A think block is dropped."""
+    visible = _THINK_BLOCK.sub("", text).strip()
+    blocks = _TOOL_BLOCK.findall(visible)
+    if blocks:
+        calls: list[ToolCall] = []
+        for block in blocks:
+            parsed = _call_from_json(block.strip())
+            if parsed is None:
+                parsed = ToolCall(name="", arguments={}, parsed=False, raw=block)
+            calls.append(parsed)
+        answer = _TOOL_BLOCK.sub("", visible).strip()
+        return answer, calls
+    stripped = visible.strip()
+    direct = _call_from_json(stripped)
+    if direct is not None:
+        return "", [direct]
+    for blob in _json_objects(visible):
+        parsed = _call_from_json(blob)
+        if parsed is not None and parsed.name in TOOL_NAMES:
+            return "", [parsed]
+    return visible, []
+
+
+class CheckpointCompleter:
+    """Greedy instruct generation with thinking left off. The weights load on the first call."""
+
+    def __init__(self, checkpoint: str) -> None:
+        self.checkpoint = checkpoint
+        self._tokenizer: Any = None
+        self._model: Any = None
+
+    def _load(self) -> None:
+        if self._model is not None:
+            return
+        import torch  # noqa: PLC0415
+        from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
+
+        base_id = adapter_base_id(self.checkpoint)
+        source = base_id or self.checkpoint
+        self._tokenizer = AutoTokenizer.from_pretrained(source, trust_remote_code=True)
+        dtype = torch.bfloat16
+        try:
+            model = AutoModelForCausalLM.from_pretrained(
+                source,
+                dtype=dtype,
+                device_map="cuda",
+                trust_remote_code=True,
+            )
+        except ValueError as exc:
+            if "Unrecognized" not in str(exc) and "does not support" not in str(exc):
+                raise
+            from transformers import AutoModelForImageTextToText  # noqa: PLC0415
+
+            model = AutoModelForImageTextToText.from_pretrained(
+                source,
+                dtype=dtype,
+                device_map="cuda",
+                trust_remote_code=True,
+            )
+        if base_id is not None:
+            from peft import PeftModel  # noqa: PLC0415
+
+            model = PeftModel.from_pretrained(model, self.checkpoint)
+        model.eval()
+        self._model = model
+
+    def _encode(self, messages: list[dict[str, str]]) -> Any:
+        assert self._tokenizer is not None
+        rendered_messages = resolve_template_messages(messages)
+        kwargs = {
+            "tokenize": True,
+            "add_generation_prompt": True,
+            "return_tensors": "pt",
+            "return_dict": True,
+        }
+        try:
+            return self._tokenizer.apply_chat_template(
+                rendered_messages,
+                tools=list(TOOLS),
+                enable_thinking=False,
+                **kwargs,
+            )
+        except TypeError:
+            return self._tokenizer.apply_chat_template(rendered_messages, tools=list(TOOLS), **kwargs)
+
+    def __call__(self, messages: list[dict[str, str]], seed: int) -> ModelTurn:
+        import torch  # noqa: PLC0415
+
+        self._load()
+        assert self._model is not None
+        assert self._tokenizer is not None
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+        encoded = self._encode(messages)
+        encoded = {key: value.to(self._model.device) for key, value in encoded.items() if hasattr(value, "to")}
+        prompt_len = int(encoded["input_ids"].shape[-1])
+        with torch.inference_mode():
+            output = self._model.generate(
+                **encoded,
+                max_new_tokens=MAX_NEW_TOKENS,
+                do_sample=False,
+                pad_token_id=self._tokenizer.pad_token_id or self._tokenizer.eos_token_id,
+            )
+        new_ids = output[0, prompt_len:]
+        text = self._tokenizer.decode(new_ids, skip_special_tokens=False)
+        content, calls = parse_generation(text)
+        return ModelTurn(content=content, tool_calls=calls, tokens=int(new_ids.shape[-1]))
+
+    def close(self) -> None:
+        self._model = None
+        self._tokenizer = None
+        import gc  # noqa: PLC0415
+
+        import torch  # noqa: PLC0415
+
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()

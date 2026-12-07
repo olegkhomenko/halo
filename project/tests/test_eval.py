@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "project" / "src"))
 
-from halo_frugal.eval_agent import ModelTurn, ToolCall, normalize_call  # noqa: E402
+from halo_frugal.eval_agent import ModelTurn, ToolCall, normalize_call, run_episode  # noqa: E402
 from halo_frugal.eval_score import score_dataset  # noqa: E402
 from halo_frugal.index_store import build_index  # noqa: E402
 
@@ -91,6 +91,31 @@ def _records() -> list[dict]:
             "is_answerable": False,
         },
     ]
+
+
+class EpisodeHistoryTests(unittest.TestCase):
+    def test_next_turn_sees_the_tool_call(self) -> None:
+        seen: list[list[dict]] = []
+
+        class Recording(Scripted):
+            def __call__(self, messages, seed: int) -> ModelTurn:
+                seen.append([dict(message) for message in messages])
+                return super().__call__(messages, seed)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            index = Path(tmp)
+            build_index([{"url": URL, "markdown": PAGE}], index)
+            run_episode(
+                index,
+                "What is the documented default request timeout?",
+                Recording(_search_then_open("30 seconds")),
+                seed=0,
+                clock=FixedClock(),
+            )
+        self.assertGreaterEqual(len(seen), 2)
+        self.assertEqual(seen[1][2]["role"], "assistant")
+        self.assertIn("search_docs", seen[1][2]["content"])
+        self.assertEqual(seen[1][3]["role"], "tool")
 
 
 class EvalTests(unittest.TestCase):

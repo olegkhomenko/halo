@@ -182,7 +182,9 @@ class WarmupTests(unittest.TestCase):
             record = json.loads(destination.read_text(encoding="utf-8"))
             roles = [message["role"] for message in record["messages"]]
             self.assertEqual(roles[0], "system")
+            self.assertIn("<tool_call>", json.dumps(record["messages"]))
             self.assertIn("search_docs", json.dumps(record["messages"]))
+            self.assertIn("Tool result:", json.dumps(record["messages"]))
             self.assertEqual(record["messages"][-1]["content"], "30 seconds")
             self.assertEqual(record["tools"][0]["function"]["name"], "search_docs")
 
@@ -222,6 +224,14 @@ class LaunchTests(unittest.TestCase):
         serve = vllm_argv(recipe_for("qwen3.5-4b"))
         self.assertIn("qwen3_xml", serve)
         self.assertNotIn("--enable-return-routed-experts", serve)
+
+    def test_grpo_forwards_white_circle_secrets(self) -> None:
+        qwen = recipe_for("qwen3-4b")
+        jobs = hf_jobs(qwen, stage="grpo", gpu="H200", bucket="example/halo-runs")
+        trainer = " ".join(jobs[-1])
+        self.assertIn("--secrets WHITECIRCLE_API_KEY", trainer)
+        self.assertIn("--secrets WHITECIRCLE_ENVIRONMENT_ID", trainer)
+        self.assertNotIn("WHITECIRCLE", " ".join(jobs[0]))
 
     def test_shell_script_parses(self) -> None:
         script = ROOT / "project" / "scripts" / "run_hf_job.sh"

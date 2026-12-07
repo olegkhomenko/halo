@@ -15,7 +15,11 @@ from halo_frugal.index_store import build_index  # noqa: E402
 from halo_frugal.sites import ARTIFACTS_ROOT, RAW_ROOT, load_matrix  # noqa: E402
 
 
-def pages_for_split(raw_root: Path, split: str) -> list[dict[str, str]]:
+def pages_for_split(
+    raw_root: Path,
+    split: str,
+    sites: set[str] | None = None,
+) -> list[dict[str, str]]:
     matrix = load_matrix()
     manifest = load_manifest(raw_root, matrix)
     pages: list[dict[str, str]] = []
@@ -28,6 +32,8 @@ def pages_for_split(raw_root: Path, split: str) -> list[dict[str, str]]:
         return pages
     for slot in matrix.slots:
         if slot.split != split:
+            continue
+        if sites is not None and slot.site not in sites:
             continue
         directory = active_directory(raw_root, manifest, slot)
         for page in load_kept_pages(directory):
@@ -43,12 +49,18 @@ def main(
 ) -> int:
     parser = argparse.ArgumentParser(description="Build a deterministic page index for one split.")
     parser.add_argument("--split", required=True, choices=("train", "val", "test", "fresh"))
+    parser.add_argument("--sites", default="", help="Comma-separated site ids. Limits this split to those sites.")
+    parser.add_argument("--output", default="", help="Index directory. Defaults to project/artifacts/index/<split>.")
     parser.add_argument("--mode", default="bm25", choices=("bm25", "hybrid"))
     args = parser.parse_args(argv)
     del args.mode  # both statistics are written; search chooses the mode
     source = raw_root or RAW_ROOT
-    pages = pages_for_split(source, args.split)
-    destination = (artifacts_root or ARTIFACTS_ROOT) / "index" / args.split
+    named = {site.strip() for site in args.sites.split(",") if site.strip()}
+    pages = pages_for_split(source, args.split, named or None)
+    if args.output:
+        destination = Path(args.output)
+    else:
+        destination = (artifacts_root or ARTIFACTS_ROOT) / "index" / args.split
     build_index(pages, destination)
     print(f"wrote {len(pages)} pages to {destination}")
     return 0

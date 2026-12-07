@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "project" / "src"))
 
+from halo_frugal.eval_agent import render_tool_call  # noqa: E402
 from halo_frugal.grpo_env import SYSTEM_PROMPT  # noqa: E402
 from halo_frugal.index_store import PageNotFoundError, open_page, search_docs  # noqa: E402
 
@@ -62,44 +63,62 @@ def read_jsonl(path: Path) -> list[dict]:
     return rows
 
 
-def _call(call_id: str, name: str, arguments: dict) -> dict:
-    return {
-        "id": call_id,
-        "type": "function",
-        "function": {"name": name, "arguments": json.dumps(arguments, ensure_ascii=False)},
-    }
+def _queries(record: dict) -> list[str]:
+    texts = [" ".join(str(record["question"]).split())]
+    for fact in record.get("required_facts") or []:
+        texts.append(" ".join(str(fact).split()))
+    for entry in record.get("gold_quotes") or []:
+        if isinstance(entry, dict):
+            texts.append(" ".join(str(entry.get("quote") or "").split()))
+    return [text[:240] for text in texts if text.strip()]
+
+
+def _search(record: dict, index_dir: Path) -> tuple[str, list]:
+    """Pick a query whose hits include a gold page when one exists."""
+    gold = {url for url in record.get("gold_urls") or [] if isinstance(url, str)}
+    chosen_query = ""
+    chosen_hits: list = []
+    for query in _queries(record):
+        hits = search_docs(index_dir, query, k=3)
+        chosen_query, chosen_hits = query, hits
+        if not gold or any(hit.get("url") in gold for hit in hits):
+            break
+    return chosen_query, chosen_hits
+
+
+def _tool_result(content: str) -> dict:
+    return {"role": "user", "content": "Tool result:\n" + content[:OBSERVATION_CHARS]}
 
 
 def warmup_messages(record: dict, index_dir: Path) -> list[dict]:
     question = str(record["question"])
-    query = " ".join(question.split())[:240]
-    hits = search_docs(index_dir, query, k=3)
+    query, hits = _search(record, index_dir)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": question},
         {
             "role": "assistant",
-            "content": "",
-            "tool_calls": [_call("call_search", "search_docs", {"query": query, "k": 3})],
+            "content": render_tool_call("search_docs", {"query": query, "k": 3}),
         },
-        {"role": "tool", "tool_call_id": "call_search", "content": json.dumps(hits)[:OBSERVATION_CHARS]},
+        _tool_result(json.dumps(hits, ensure_ascii=False)),
     ]
-    if record.get("is_answerable") and record.get("gold_urls"):
-        url = record["gold_urls"][0]
-        try:
-            page = open_page(index_dir, url)[:OBSERVATION_CHARS]
-        except PageNotFoundError as exc:
-            page = str(exc)
-        messages.extend(
-            [
-                {
-                    "role": "assistant",
-                    "content": "",
-                    "tool_calls": [_call("call_open", "open_page", {"url": url})],
-                },
-                {"role": "tool", "tool_call_id": "call_open", "content": page},
-            ]
-        )
+    if record.get("is_answerable"):
+        for url in record.get("gold_urls") or []:
+            if not isinstance(url, str) or not url.strip():
+                continue
+            try:
+                page = open_page(index_dir, url)
+            except PageNotFoundError as exc:
+                page = str(exc)
+            messages.extend(
+                [
+                    {
+                        "role": "assistant",
+                        "content": render_tool_call("open_page", {"url": url}),
+                    },
+                    _tool_result(page),
+                ]
+            )
     messages.append({"role": "assistant", "content": str(record.get("answer") or "")})
     return messages
 

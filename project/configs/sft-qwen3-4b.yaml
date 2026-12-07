@@ -33,7 +33,7 @@ warmup_steps: 0
 gradient_checkpointing_kwargs:
   use_reentrant: false
 
-max_length: 2048
+max_length: 4096
 packing: false
 
 output_dir: project/artifacts/train/sft-qwen3-4b

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sys
 import tempfile
@@ -85,6 +86,43 @@ class IndexTests(unittest.TestCase):
                 enabled=True,
             )
             self.assertTrue(recorder.saw_hold)
+
+    def test_sites_flag_keeps_named_train_sites(self) -> None:
+        script = ROOT / "project" / "scripts" / "build_index.py"
+        spec = importlib.util.spec_from_file_location("build_index_under_test", script)
+        assert spec and spec.loader
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+            planted = {
+                ("payments", "stripe"): "https://docs.stripe.com/guide",
+                ("data-vector", "duckdb"): "https://duckdb.org/docs/guide",
+                ("llm-inference", "vllm"): "https://docs.vllm.ai/guide",
+            }
+            for (domain, site), url in planted.items():
+                directory = raw / domain / site
+                directory.mkdir(parents=True)
+                page = {
+                    "url": url,
+                    "domain": domain,
+                    "site": site,
+                    "status_code": 200,
+                    "markdown": f"# {site}\n\nThe public guide is the source of this page.\n",
+                    "kept": True,
+                    "drop_reason": None,
+                    "content_hash": "abc",
+                    "fetched_at": "2026-12-07T00:00:00Z",
+                }
+                (directory / "pages.json").write_text(
+                    json.dumps({"pages": [page]}),
+                    encoding="utf-8",
+                )
+            pages = module.pages_for_split(raw, "train", {"stripe", "duckdb"})
+            self.assertEqual(
+                sorted(page["url"] for page in pages),
+                ["https://docs.stripe.com/guide", "https://duckdb.org/docs/guide"],
+            )
 
 
 if __name__ == "__main__":

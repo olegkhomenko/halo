@@ -7,21 +7,32 @@ the trainer. Pass --rollout-url only for an address the Modal function can
 reach over NCCL.
 
     python project/scripts/run_modal_train.py --print smoke
-    modal run project/scripts/run_modal_train.py --mode smoke --gpu H200
+    modal run project/scripts/run_modal_train.py --mode sft --model qwen3-4b --gpu H100
 """
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+
+def _repo_root() -> Path:
+    """The checkout locally, and /workspace when Modal runs this file from /root."""
+    file = Path(__file__).resolve()
+    if len(file.parents) > 2:
+        candidate = file.parents[2]
+        if (candidate / "project").is_dir():
+            return candidate
+    return Path("/workspace")
+
+
+ROOT = _repo_root()
 sys.path.insert(0, str(ROOT / "project" / "src"))
 
 from halo_frugal.launch import (  # noqa: E402
-    HALO_VERSION,
     hf_jobs,
     modal_remote,
     recipe_for,
@@ -31,7 +42,7 @@ from halo_frugal.launch import (  # noqa: E402
 VOLUME_MOUNT = "/mnt/halo"
 
 
-def _gpu_from_argv(default: str = "H200") -> str:
+def _gpu_from_argv(default: str = "H100") -> str:
     if "--gpu" in sys.argv:
         index = sys.argv.index("--gpu")
         if index + 1 < len(sys.argv):
@@ -95,7 +106,7 @@ if _print_requested():
 
 if __name__ == "__main__":
     print(
-        "Launch with: modal run project/scripts/run_modal_train.py --mode smoke --gpu H200",
+        "Launch with: modal run project/scripts/run_modal_train.py --mode sft --gpu H100",
         file=sys.stderr,
     )
     print("Print the command with: python project/scripts/run_modal_train.py --print smoke", file=sys.stderr)
@@ -109,7 +120,7 @@ image = (
     modal.Image.from_registry(trainer_image(GPU))
     .entrypoint([])
     .run_commands(
-        "pip install --upgrade 'typing_extensions>=4.14' 'aiohttp>=3.12' " f"'whitehalo=={HALO_VERSION}'"
+        "pip install --upgrade 'typing_extensions>=4.14' 'aiohttp>=3.12'"
     )
     .env(
         {
@@ -136,6 +147,76 @@ def _run(command: list[str]) -> None:
     volume.commit()
 
 
+def _adapter_dir(output_dir: str) -> Path:
+    root = Path(output_dir)
+    if (root / "adapter_config.json").is_file():
+        return root
+    found = [
+        path
+        for path in root.glob("checkpoint-*")
+        if path.is_dir() and (path / "adapter_config.json").is_file()
+    ]
+    if not found:
+        raise FileNotFoundError(f"no adapter_config.json under {output_dir}")
+
+    def _step(path: Path) -> int:
+        return int(path.name.split("-")[-1])
+
+    return max(found, key=_step)
+
+
+SLICE_ROWS = Path("/workspace/project/artifacts/eval/slice/sglang.jsonl")
+SLICE_INDEX = Path("/workspace/project/artifacts/index/sglang")
+
+
+def _score(checkpoint: str) -> dict:
+    from halo_frugal.checkpoint_completer import CheckpointCompleter  # noqa: PLC0415
+
+    sys.path.insert(0, "/workspace/project/scripts")
+    import eval_model  # noqa: PLC0415
+
+    if not SLICE_ROWS.is_file():
+        raise FileNotFoundError(f"missing SGLang rows at {SLICE_ROWS}")
+    if not (SLICE_INDEX / "documents.json").is_file():
+        raise FileNotFoundError(f"missing SGLang index at {SLICE_INDEX}")
+    completer = CheckpointCompleter(checkpoint)
+    try:
+        return eval_model.score_split(
+            rows_path=SLICE_ROWS,
+            index_dir=SLICE_INDEX,
+            checkpoint=checkpoint,
+            seed=0,
+            completer=completer,
+        )
+    finally:
+        completer.close()
+
+
+def _write_dev_check(payload: dict) -> None:
+    destination = ROOT / "project" / "artifacts" / "eval" / "slice"
+    destination.mkdir(parents=True, exist_ok=True)
+    for name in ("base", "trained"):
+        report = payload[name]
+        safe = str(report["checkpoint"]).replace("/", "__")
+        path = destination / f"{name}-{safe}-seed0.json"
+        path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {path}")
+    labels = (
+        "exact_parameter",
+        "multi_hop",
+        "abstention_accuracy",
+        "citation_precision",
+        "tool_calls",
+        "total_tokens",
+        "malformed_calls",
+    )
+    print(f"{'metric':<24} {'base':>12} {'trained':>12}")
+    for label in labels:
+        base = payload["base"].get(label)
+        trained = payload["trained"].get(label)
+        print(f"{label:<24} {base!s:>12} {trained!s:>12}")
+
+
 @app.function(
     image=image,
     gpu=GPU,
@@ -143,7 +224,7 @@ def _run(command: list[str]) -> None:
     secrets=[modal.Secret.from_name("huggingface-secret")],
     timeout=4 * 3600,
 )
-def train(stage: str, output_dir: str, rollout_url: str, no_white_circle: bool, model_key: str) -> None:
+def train(stage: str, output_dir: str, rollout_url: str, no_white_circle: bool, model_key: str) -> dict | None:
     model = recipe_for(model_key)
     command = modal_remote(
         model,
@@ -153,6 +234,30 @@ def train(stage: str, output_dir: str, rollout_url: str, no_white_circle: bool, 
         no_white_circle=no_white_circle,
     )
     _run(command)
+    if stage != "sft":
+        return None
+    adapter = _adapter_dir(output_dir)
+    print(f"scoring base {model.weights}", flush=True)
+    base = _score(model.weights)
+    print(f"scoring adapter {adapter}", flush=True)
+    trained = _score(str(adapter))
+    volume.commit()
+    return {
+        "kind": "slice",
+        "train_sites": [
+            "stripe",
+            "duckdb",
+            "fastapi",
+            "uv",
+            "cloudflare-workers",
+            "adapty",
+            "amplitude",
+            "neon",
+        ],
+        "scored_sites": ["sglang"],
+        "base": base,
+        "trained": trained,
+    }
 
 
 @app.local_entrypoint()
@@ -162,7 +267,17 @@ def main(mode: str = "smoke", model: str = "qwen3-4b", no_white_circle: bool = F
         train.remote("smoke", f"{VOLUME_MOUNT}/halo-frugal/smoke-{chosen.key}", "", no_white_circle, chosen.key)
         return
     if mode in {"sft", "full"}:
-        train.remote("sft", f"{VOLUME_MOUNT}/halo-frugal/sft-{chosen.key}", "", no_white_circle, chosen.key)
+        payload = train.remote(
+            "sft",
+            f"{VOLUME_MOUNT}/halo-frugal/sft-{chosen.key}-eight-sites",
+            "",
+            no_white_circle,
+            chosen.key,
+        )
+        if payload:
+            _write_dev_check(payload)
+        if mode == "sft":
+            return
     if mode == "grpo" or (mode == "full" and rollout_url):
         train.remote(
             "grpo",

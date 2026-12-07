@@ -241,7 +241,8 @@ def full_view_events(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "call_id": call.get("id"),
                     "arguments": arguments,
                 },
-                policy=policy,
+                # The API selects policies for messages only. A tool event's empty verdict is context, not a missing grade.
+                policy=False,
             )
     return events
 

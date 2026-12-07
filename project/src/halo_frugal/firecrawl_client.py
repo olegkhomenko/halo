@@ -60,8 +60,11 @@ class FirecrawlClient:
         if not api_key:
             raise FirecrawlError("FIRECRAWL_API_KEY is empty", attempts=0)
         self._api_key = api_key
+        self._is_live = transport is None
         self._transport = transport or urllib_transport
         self._sleep = sleeper or time.sleep
+        self._min_interval_s = 3.5 if self._is_live else 0.0
+        self._last_request_ts = 0.0
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -72,19 +75,27 @@ class FirecrawlClient:
     def _post(self, path: str, body: dict[str, Any]) -> tuple[dict[str, Any], int]:
         url = API_ROOT + path
         last_message = "no attempt"
-        for attempt in range(1, 4):
+        max_attempts = 6 if self._is_live else 3
+        backoff_429 = [10.0, 20.0, 35.0, 50.0, 65.0]
+        for attempt in range(1, max_attempts + 1):
+            if self._min_interval_s > 0.0 and self._last_request_ts > 0.0:
+                wait = self._min_interval_s - (time.monotonic() - self._last_request_ts)
+                if wait > 0:
+                    self._sleep(wait)
+            self._last_request_ts = time.monotonic()
             try:
                 status, payload = self._transport(url, body, self._headers())
             except OSError as exc:
                 last_message = str(exc)
-                if attempt < 3:
+                if attempt < max_attempts:
                     self._sleep(2 ** (attempt - 1))
                     continue
                 raise FirecrawlError(last_message, attempts=attempt) from exc
             if status == 429:
                 last_message = "HTTP 429"
-                if attempt < 3:
-                    self._sleep(2 ** (attempt - 1))
+                if attempt < max_attempts:
+                    delay = backoff_429[min(attempt - 1, len(backoff_429) - 1)] if self._is_live else float(2 ** (attempt - 1))
+                    self._sleep(delay)
                     continue
                 raise FirecrawlError(last_message, attempts=attempt)
             if status != 200 or not payload.get("success", False):
@@ -93,7 +104,7 @@ class FirecrawlClient:
                     attempts=attempt,
                 )
             return payload, attempt
-        raise FirecrawlError(last_message, attempts=3)
+        raise FirecrawlError(last_message, attempts=max_attempts)
 
     def map_url(self, root_url: str) -> tuple[list[str], int]:
         payload, attempts = self._post(

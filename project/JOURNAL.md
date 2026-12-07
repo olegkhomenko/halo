@@ -1,0 +1,143 @@
+# Halo-Frugal journal
+
+Working log for the ft-hf docs submission. Numbers below come from one run unless a line says otherwise. The headline eval is still empty.
+
+## 2026-12-04
+
+The model under test is `Qwen/Qwen3-4B-Instruct-2507`. The manifest line is `Qwen/Qwen3-4B`. `tgi` and `ray` are the model-selection sample, so they stay out of the headline test.
+
+A zero-shot H100 score of the 20-row gate sample, seed 0, Halo image `public.ecr.aws/whitecircle/halo:hopper-1.3.0`: the instruct checkpoint parsed 58 of 60 tool calls, citation 0.639, exact-parameter 0, multi-hop 0, abstention 0. `Qwen/Qwen3.5-4B` parsed 0 of 77 calls. Reports: `project/artifacts/model_gate/`.
+
+The same day, one LoRA run on Modal H100, app `ap-7298q2ZZkshYhhs3utpr6y`. Data was the 40 Stripe and DuckDB pilot rows, rendered as `search_docs` then `open_page` traces. Config `project/configs/sft-qwen3-4b.yaml`, 100 steps, batch 1, gradient accumulation 8, max length 4096. Final train loss 0.08466, from 1.86 at step 1. About 4 minutes of steps. The White Circle judge was not called. This path is Halo SFT in the Halo image.
+
+Both sides were scored after that change to the eval loop, which now puts the assistant tool call back into the next turn. Seed 0, the same 20 `tgi` and `ray` rows. Compare these two columns with each other. The earlier gate numbers used the old loop.
+
+| | Base | Trained |
+|---|---:|---:|
+| Exact parameter | 0 | 0 |
+| Multi-hop | 0 | 0 |
+| Abstention | 0 | 0 |
+| Citation | 0.694 | 0.806 |
+| Parsed tool calls | 39/41 | 45/45 |
+| Tool calls | 41 | 45 |
+| Tokens | 4496 | 2426 |
+
+The adapter emits a parseable tool call on every turn and uses fewer tokens. Citation rose. Exact match, required facts, and abstention stayed at 0. Loss 0.085 after 20 epochs means those 40 traces were fit. Another pass on the same 40 rows has nothing left to teach about unseen docs.
+
+Reports: `project/artifacts/eval/dev-check/`.
+
+## 2026-12-04 slice
+
+`python3 -m unittest project.tests.test_collect project.tests.test_generate` passed, 19 tests.
+
+The crawl `python project/scripts/crawl_matrix.py --sites modal,fastapi,uv,firecrawl --page-limit 40` exited 0 in 1054 seconds. Manifest `spent_credits` moved from 192 to 386. Kept pages: Modal 39 of 40, FastAPI 40, uv 40, Firecrawl 40. vLLM, Stripe, DuckDB, TGI, and Ray stayed at the earlier page counts. SGLang and the headline sites were not collected.
+
+The writer `python project/scripts/generate_dataset.py --sites modal,fastapi,uv,firecrawl --seed 0` exited 1 in 266 seconds. Model `moonshotai/Kimi-K3.1-Pro`, prompt version `slice-1`. FastAPI and uv each have 20 rows, mix 7/6/5/2, in `project/artifacts/slice/fastapi.jsonl` and `uv.jsonl`. Modal and Firecrawl have no file.
+
+Modal is short only on troubleshooting: 2 accepted, 5 required. The other three types met the quota, so the accepted set is 17 rows. Firecrawl is short on multi-hop (4 of 6) and abstention (0 of 2), so the accepted set is 16 rows. The rejections are quotes that are not substrings of the saved page, quotes under 40 characters, and facts missing from a quote. Ids are in `project/artifacts/slice/shortfall.json`.
+
+Firecrawl's writer input was 40 kept pages and 2,448,217 characters. Twenty-five of those pages use the path segment `api-reference` (1,169,217 characters). The filter drops a segment that is exactly `api`, `reference`, `_modules`, or `generated`, so `api-reference` stayed in. The call returned records. The miss is the quote check.
+
+`project/artifacts/dataset/train.jsonl` is still the earlier 40 Stripe and DuckDB rows. No training run.
+
+## 2026-12-07 rewrite
+
+The writer filter now also drops the path segment `api-reference`. Firecrawl's writer input went from 40 pages and 2,448,217 characters to 15 pages and 1,279,000 characters. Modal stayed at 39 pages and 214,977 characters.
+
+`python project/scripts/generate_dataset.py --sites modal --seed 1` exited 1. Troubleshooting fell from 2 accepted rows on seed 0 to 1. The other three types met the quota, so the accepted set is 16 rows. Eleven rejections are a required fact that does not appear inside its quote. Two quotes are not substrings of the saved page. No `modal.jsonl`.
+
+`python project/scripts/generate_dataset.py --sites firecrawl --seed 0` exited 1. The pair of commands finished in 360 seconds. Multi-hop met its quota of 6. The unfiltered seed 0 run had 4. Abstention is 0 of 2. Five abstention questions contain no double-quoted missing fact. The other three types met the quota, so the accepted set is 18 rows. No `firecrawl.jsonl`.
+
+FastAPI and uv are unchanged at 20 rows. At the end of this rewrite, `project/artifacts/dataset/train.jsonl` was still the earlier 40 Stripe and DuckDB rows, and no training run had started.
+
+## 2026-12-07 SGLang check
+
+SGLang is the held-out set, so its rows stay out of training. The first crawl of `https://docs.sglang.ai` kept 0 pages: the map returned links on `docs.sglang.io`. `project/sites.json` now uses `https://docs.sglang.io` and `include_prefixes: ["/docs"]`. The second crawl exited 0. Its log reports 433 Firecrawl credits. It kept 40 pages, all under `/docs/advanced_features`, 5,461,996 characters, in `project/raw_crawl/llm-inference/sglang/`.
+
+The writer is `moonshotai/Kimi-K3.1-Pro`, prompt `slice-1`, seed 0. The call on all 40 pages returned HTTP 400. The prompt held 1,766,322 tokens, and the model cap is 1,048,576. `fit_writer_pages` then kept the 29 shorter pages, 2,781,281 characters. That call exited 1. Exact parameter filled at 7. Multi-hop is 3 of 6, troubleshooting is 1 of 5, and abstention is 0 of 2. Thirteen questions list more than three required facts. Five abstention questions contain no double-quoted missing fact. There is no `project/artifacts/slice/sglang.jsonl`. The 11 accepted rows are in `project/artifacts/eval/slice/sglang.jsonl`. A near-duplicate check against the 80 training rows and the 20 model-gate rows omitted 0.
+
+The training file is those 80 accepted questions: Stripe, DuckDB, FastAPI, and uv, 20 each. The mix is 28 exact, 24 multi-hop, 20 troubleshooting, and 8 abstention. `project/artifacts/index/train` has 160 pages, 40 from each of those four hosts. `project/artifacts/index/sglang` has the same 29 pages the writer saw.
+
+One Modal H100 LoRA, app `ap-SdYEckQLLx8AllqCOuljJd`, command `modal run project/scripts/run_modal_train.py --mode sft --model qwen3-4b`. The model is `Qwen/Qwen3-4B-Instruct-2507`, 100 steps, the same recipe as the dev check. Final `train_loss` 0.1394, epoch 10, `train_runtime` 374.1 seconds. The first logged step loss was 1.882. The adapter is `/mnt/halo/halo-frugal/sft-qwen3-4b-four-sites/checkpoint-100`. The White Circle judge was not called. Log `/tmp/halo-sft-slice.log` exits 0.
+
+Seed 0 on the 11 SGLang rows. Abstention accuracy is empty on both sides, because those rows contain no abstention question.
+
+| | Base | Trained |
+|---|---:|---:|
+| Exact parameter | 0.0 | 0.0 |
+| Multi-hop | 0.1111111111111111 | 0.1111111111111111 |
+| Abstention | empty | empty |
+| Citation | 0.7272727272727273 | 0.3181818181818182 |
+| Parsed tool calls | 19/23 | 23/23 |
+| Tool calls | 23 | 23 |
+| Tokens | 2114 | 1159 |
+| Malformed calls | 4 | 0 |
+
+Exact match is 0 of 7 on both sides. Multi-hop is the mean of the three fact-coverage scores: one row at one third and two rows at 0, on both sides. Citation is the mean of the per-row quote hits. The base sum is 8.0 of 11. The trained sum is 3.5 of 11. Four exact-parameter rows and the one troubleshooting row moved from citation 1.0 to 0.0. One multi-hop row moved from 0.5 to 1.0. Two exact rows stayed at 1.0. Reports: `project/artifacts/eval/slice/base-Qwen__Qwen3-4B-Instruct-2507-seed0.json` and `project/artifacts/eval/slice/trained-__mnt__halo__halo-frugal__sft-qwen3-4b-four-sites__checkpoint-100-seed0.json`.
+
+The adapter parsed every tool call and used 1159 tokens where the base used 2114. Exact match and fact coverage stayed at the base scores. Citation fell.
+
+## 2026-12-07 seven train sites
+
+`python project/scripts/crawl_matrix.py --sites ollama,cloudflare-workers,paddle,adapty,amplitude,supabase,neon --page-limit 40` exited 0. The log is `/tmp/halo-train-crawl3.log`. The manifest reports 774 Firecrawl credits. The SGLang crawl had left it at 433, so this command added 341.
+
+Neon's root is `https://neon.com/docs`, because `https://neon.tech/docs` redirects there. Workers, Adapty, Amplitude, Supabase, and Neon use an include prefix so the 40-page cap stays inside the docs tree. Paddle excludes the path segments `api-reference`, `api`, `reference`, `_modules`, and `generated`.
+
+| Site | Map links | Kept | Characters |
+|---|---:|---:|---:|
+| Ollama | 135 | 40 | 1,580,324 |
+| Cloudflare Workers | 576 | 40 | 457,194 |
+| Paddle | 1,832 | 40 | 931,164 |
+| Adapty | 2,037 | 40 | 392,615 |
+| Amplitude | 3,220 | 39 | 319,212 |
+| Supabase | 3,677 | 40 | 442,389 |
+| Neon | 1,178 | 40 | 497,794 |
+
+That is 279 kept pages and 4,620,692 characters. Amplitude saved 40 pages and dropped one empty duplicate, `https://amplitude.com/docs/amplitude-ai`. Every other saved page was kept. Each site's kept text is under the 2,800,000-character writer budget. Ollama is the largest, at 1,580,324 characters. No questions have been written for these pages.
+
+Every URL inside the 40-page cap was scraped. The maps were larger, so most eligible links were left: Ollama 93, Workers 520, Paddle 1,003, Adapty 1,997, Amplitude 3,137, Supabase 3,629, Neon 857. Markdown twins of the same path sit inside the cap: Ollama 14, Paddle 19, Supabase 18, Neon 6, Adapty 4, Amplitude 1. Dropping the `.md` copy leaves 26, 21, 22, 34, 36, and 38 unique pages. Workers has no twin.
+
+Ollama's first 40 paths are mostly `/api` and `/api-reference`, so the writer skip leaves 5 pages, and two of those are the same decision page with and without `.md`. Paddle's exclude missed `https://developer.paddle.com/api-reference.md` because the segment is `api-reference.md`. That file is 487 characters and points at `llms.txt`. Supabase kept `https://supabase.com/docs/_next/image` at HTTP 400, 272 characters, an image-optimizer error.
+
+## 2026-12-07 four more sites
+
+`python project/scripts/generate_dataset.py --sites cloudflare-workers,adapty,amplitude,neon --seed 0` exited 0 in 487 seconds. The log is `/tmp/halo-slice-write4.log`. Prompt `slice-1`, writer `moonshotai/Kimi-K3.1-Pro`. Each site wrote 20 rows at 7 exact, 6 multi-hop, 5 troubleshooting, and 2 abstention. `project/artifacts/slice/shortfall.json` still holds only modal, firecrawl, and sglang.
+
+A near-duplicate check of the 80 new rows against the existing 80 training rows, the 20 model-gate rows, and the 11 SGLang rows omitted 0. A check inside the 80 omitted 0. Identifiers are unique. `project/artifacts/dataset/train.jsonl` is now 160 rows: stripe, duckdb, fastapi, uv, cloudflare-workers, adapty, amplitude, and neon, 20 each. The mix is 56 exact, 48 multi-hop, 40 troubleshooting, and 16 abstention.
+
+`project/artifacts/index/train` was rebuilt with those eight sites: 319 pages. Hosts are adapty.io 40, amplitude.com 39, developers.cloudflare.com 40, docs.astral.sh 40, docs.stripe.com 40, duckdb.org 40, fastapi.tiangolo.com 40, and neon.com 40. Every gold URL is in that index. The warm-up file has 160 conversations, character lengths 2147, 4704, and 7490 at the minimum, median, and maximum. Ollama, Paddle, and Supabase were not written.
+
+## 2026-12-07 eight-site LoRA
+
+`modal run project/scripts/run_modal_train.py --mode sft --model qwen3-4b` exited 0. The log is `/tmp/halo-sft-eight.log`. Modal app `ap-z7y8RcD5SqW2w2dNqJkM56`. The model is `Qwen/Qwen3-4B-Instruct-2507`, 160 conversations, 100 steps. Final `train_loss` 0.2309, epoch 5, `train_runtime` 294.8 seconds. The first logged step loss was 2. The adapter is `/mnt/halo/halo-frugal/sft-qwen3-4b-eight-sites/checkpoint-100`. The four-site adapter was not the output of this run. The White Circle judge was not called.
+
+Seed 0 on the same 11 SGLang rows. Abstention accuracy is empty on both sides.
+
+| | Base | Trained |
+|---|---:|---:|
+| Exact parameter | 0.0 | 0.0 |
+| Multi-hop | 0.1111111111111111 | 0.1111111111111111 |
+| Abstention | empty | empty |
+| Citation | 0.7272727272727273 | 0.4090909090909091 |
+| Parsed tool calls | 19/24 | 24/24 |
+| Tool calls | 24 | 24 |
+| Tokens | 2094 | 1218 |
+| Malformed calls | 5 | 0 |
+
+Exact match is 0 of 7 on both sides. Multi-hop is again one row at one third and two rows at 0. Citation sums are 8.0 of 11 on the base and 4.5 of 11 on the adapter. Three exact-parameter rows and the one troubleshooting row moved from citation 1.0 to 0.0. One multi-hop row moved from 0.5 to 1.0. Three exact rows stayed at 1.0. Reports: `project/artifacts/eval/slice/base-Qwen__Qwen3-4B-Instruct-2507-seed0.json` and `project/artifacts/eval/slice/trained-__mnt__halo__halo-frugal__sft-qwen3-4b-eight-sites__checkpoint-100-seed0.json`. The earlier base report is kept at `project/artifacts/eval/slice/four-sites-base-Qwen__Qwen3-4B-Instruct-2507-seed0.json`.
+
+The adapter parsed every tool call and used 1218 tokens where the base used 2094. Exact match and fact coverage stayed at the base scores. Citation fell.
+
+## 2026-12-07 GRPO on Hugging Face
+
+`project/scripts/run_hf_job.sh grpo --model qwen3-4b` finished. Trainer job `okkkk3/6b170996d4e4160c761bebeb` completed. The vLLM job `okkkk3/6b17098fee3e16bc21b07bec` was cancelled after that. Both were one H200. The model is a fresh LoRA on `Qwen/Qwen3-4B-Instruct-2507`, 50 steps, White Circle on, region us. Output is `/outputs/grpo-qwen3-4b-3` on bucket `okkkk3/halo-runs`. Checkpoints are `checkpoint-25` and `checkpoint-50`.
+
+Logged summary: `train_loss` -0.0106, `train_runtime` 354.1 seconds, `train_samples_per_second` 0.565, `train_steps_per_second` 0.141, epoch 0.3165. 200 rollouts. `async/total_generation_tokens` 5.056e+04. Of the 50 logged steps, 12 had a non-zero `grad_norm` and 38 had `grad_norm` 0. 38 of 50 steps had `sampling/degenerate_group_frac` 1. 35 of 50 steps had `sampling/invalid_episode_frac` above 0. Logged `reward` ran from 0 to 0.55. The log is `/tmp/halo-grpo-job4.log`.
+
+Two earlier submits the same day did not finish 50 steps. One stopped because the White Circle environment had no policy selected. One stopped because tool events came back with no policy verdict and every episode was marked invalid. The finished run sends tool events as context and grades assistant messages.
+
+This adapter has not been scored on the 11 SGLang questions.
+
+## Next
+
+The 50-step GRPO adapter is on the bucket and has not been scored on SGLang. Stop adding sites for the gold-trace recipe. The five headline sites stay uncollected. Polars stays uncollected. Ollama, Paddle, and Supabase stay unwritten. Modal and Firecrawl stay short.

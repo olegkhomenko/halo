@@ -20,6 +20,7 @@ GATE_SITE_QUOTAS = (
 )
 SMOKE_CONFIG = {
     "Qwen/Qwen3-4B": "project/configs/smoke-qwen3-4b.yaml",
+    "Qwen/Qwen3-4B-Instruct-2507": "project/configs/smoke-qwen3-4b.yaml",
     "Qwen/Qwen3.5-4B": "project/configs/smoke-qwen3.5-4b.yaml",
 }
 
