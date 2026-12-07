@@ -141,3 +141,12 @@ This adapter has not been scored on the 11 SGLang questions.
 ## Next
 
 The 50-step GRPO adapter is on the bucket and has not been scored on SGLang. Stop adding sites for the gold-trace recipe. The five headline sites stay uncollected. Polars stays uncollected. Ollama, Paddle, and Supabase stay unwritten. Modal and Firecrawl stay short.
+
+## 2026-12-07 full matrix crawl
+
+Three `crawl_matrix.py --page-limit 40` runs (logs `/tmp/halo-crawl-missing.log`, `/tmp/halo-crawl-missing2.log`, `/tmp/halo-crawl-missing3.log`, `/tmp/halo-crawl-backup.log`, `/tmp/halo-crawl-flyio2.log`) collected the remaining slots. Manifest `spent_credits` 774 -> 1295 of the 3,400 matrix cap (10,000 budget). 27 of 28 sites active: all 14 train, 6 of 7 val, all 7 test.
+
+- New: adyen 40, qdrant 40, posthog 39, convex 40 (test); lemon-squeezy 40, ruff 40, polars 40, revenuecat 39, turso 40 (val).
+- pydantic primary kept 5 pages (Firecrawl map on docs.pydantic.dev returns ~5 links even from `/latest/`), so the slot now has `backup_url: https://docs.pytest.org/en/stable/`; the backup kept 40 pages and is active. The python-tooling test site is pytest docs.
+- flyio primary kept 18, backups render.com/docs (0) and vercel.com/docs (4) both under the 30-page minimum, so flyio stays uncollected. It is a validation site only; the headline test split does not need it.
+- `project/sites.json` changed: pydantic `root_url` -> `https://docs.pydantic.dev/latest/`, backups added for pydantic and flyio.

@@ -1,11 +1,23 @@
 {
-  "exclude_segments": ["changelog", "blog", "blogs", "news", "careers", "legal", "privacy"],
+  "exclude_segments": [
+    "changelog",
+    "blog",
+    "blogs",
+    "news",
+    "careers",
+    "legal",
+    "privacy"
+  ],
   "matrix_cap_credits": 3400,
   "budget_credits": 10000,
   "min_kept_pages": 30,
   "default_page_limit": 110,
   "hard_page_cap": 120,
-  "pilot_sites": ["vllm", "stripe", "duckdb"],
+  "pilot_sites": [
+    "vllm",
+    "stripe",
+    "duckdb"
+  ],
   "pilot_page_limit": 40,
   "pilot_rows": 20,
   "pilot_quotas": {
@@ -15,7 +27,10 @@
     "abstention": 2
   },
   "live_search_credits": 2,
-  "gate_sites": ["tgi", "ray"],
+  "gate_sites": [
+    "tgi",
+    "ray"
+  ],
   "gate_page_limit": 20,
   "gate_rows": 20,
   "gate_quotas": {
@@ -25,33 +40,254 @@
     "abstention": 2
   },
   "slots": [
-    {"domain": "llm-inference", "site": "vllm", "split": "train", "root_url": "https://docs.vllm.ai", "backup_url": null, "page_limit": 110},
-    {"domain": "llm-inference", "site": "ollama", "split": "train", "root_url": "https://docs.ollama.com", "backup_url": null, "page_limit": 110},
-    {"domain": "llm-inference", "site": "sglang", "split": "val", "root_url": "https://docs.sglang.io", "backup_url": null, "page_limit": 110, "include_prefixes": ["/docs"]},
-    {"domain": "llm-inference", "site": "tgi", "split": "test", "root_url": "https://huggingface.co/docs/text-generation-inference", "backup_url": null, "page_limit": 110},
-    {"domain": "cloud-compute", "site": "modal", "split": "train", "root_url": "https://modal.com/docs", "backup_url": null, "page_limit": 110},
-    {"domain": "cloud-compute", "site": "cloudflare-workers", "split": "train", "root_url": "https://developers.cloudflare.com/workers", "backup_url": null, "page_limit": 110, "include_prefixes": ["/workers"]},
-    {"domain": "cloud-compute", "site": "flyio", "split": "val", "root_url": "https://fly.io/docs", "backup_url": null, "page_limit": 110},
-    {"domain": "cloud-compute", "site": "ray", "split": "test", "root_url": "https://docs.ray.io", "backup_url": null, "page_limit": 110},
-    {"domain": "payments", "site": "stripe", "split": "train", "root_url": "https://docs.stripe.com", "backup_url": null, "page_limit": 110},
-    {"domain": "payments", "site": "paddle", "split": "train", "root_url": "https://developer.paddle.com", "backup_url": null, "page_limit": 110, "extra_exclude_segments": ["api-reference", "api", "reference", "_modules", "generated"]},
-    {"domain": "payments", "site": "lemon-squeezy", "split": "val", "root_url": "https://docs.lemonsqueezy.com", "backup_url": null, "page_limit": 110},
-    {"domain": "payments", "site": "adyen", "split": "test", "root_url": "https://docs.adyen.com", "backup_url": null, "page_limit": 110},
-    {"domain": "python-tooling", "site": "uv", "split": "train", "root_url": "https://docs.astral.sh/uv", "backup_url": null, "page_limit": 110},
-    {"domain": "python-tooling", "site": "fastapi", "split": "train", "root_url": "https://fastapi.tiangolo.com", "backup_url": null, "page_limit": 110},
-    {"domain": "python-tooling", "site": "ruff", "split": "val", "root_url": "https://docs.astral.sh/ruff", "backup_url": null, "page_limit": 110},
-    {"domain": "python-tooling", "site": "pydantic", "split": "test", "root_url": "https://docs.pydantic.dev", "backup_url": null, "page_limit": 110},
-    {"domain": "data-vector", "site": "duckdb", "split": "train", "root_url": "https://duckdb.org/docs", "backup_url": null, "page_limit": 110},
-    {"domain": "data-vector", "site": "firecrawl", "split": "train", "root_url": "https://docs.firecrawl.dev", "backup_url": null, "page_limit": 110},
-    {"domain": "data-vector", "site": "polars", "split": "val", "root_url": "https://docs.pola.rs", "backup_url": null, "page_limit": 110},
-    {"domain": "data-vector", "site": "qdrant", "split": "test", "root_url": "https://qdrant.tech/documentation", "backup_url": null, "page_limit": 110},
-    {"domain": "mobile-analytics", "site": "adapty", "split": "train", "root_url": "https://adapty.io/docs", "backup_url": null, "page_limit": 110, "include_prefixes": ["/docs"]},
-    {"domain": "mobile-analytics", "site": "amplitude", "split": "train", "root_url": "https://amplitude.com/docs", "backup_url": null, "page_limit": 110, "include_prefixes": ["/docs"]},
-    {"domain": "mobile-analytics", "site": "revenuecat", "split": "val", "root_url": "https://www.revenuecat.com/docs", "backup_url": null, "page_limit": 110},
-    {"domain": "mobile-analytics", "site": "posthog", "split": "test", "root_url": "https://posthog.com/docs", "backup_url": null, "page_limit": 110},
-    {"domain": "databases", "site": "supabase", "split": "train", "root_url": "https://supabase.com/docs", "backup_url": null, "page_limit": 110, "include_prefixes": ["/docs"]},
-    {"domain": "databases", "site": "neon", "split": "train", "root_url": "https://neon.com/docs", "backup_url": null, "page_limit": 110, "include_prefixes": ["/docs"]},
-    {"domain": "databases", "site": "turso", "split": "val", "root_url": "https://docs.turso.tech", "backup_url": null, "page_limit": 110},
-    {"domain": "databases", "site": "convex", "split": "test", "root_url": "https://docs.convex.dev", "backup_url": null, "page_limit": 110}
+    {
+      "domain": "llm-inference",
+      "site": "vllm",
+      "split": "train",
+      "root_url": "https://docs.vllm.ai",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "llm-inference",
+      "site": "ollama",
+      "split": "train",
+      "root_url": "https://docs.ollama.com",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "llm-inference",
+      "site": "sglang",
+      "split": "val",
+      "root_url": "https://docs.sglang.io",
+      "backup_url": null,
+      "page_limit": 110,
+      "include_prefixes": [
+        "/docs"
+      ]
+    },
+    {
+      "domain": "llm-inference",
+      "site": "tgi",
+      "split": "test",
+      "root_url": "https://huggingface.co/docs/text-generation-inference",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "cloud-compute",
+      "site": "modal",
+      "split": "train",
+      "root_url": "https://modal.com/docs",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "cloud-compute",
+      "site": "cloudflare-workers",
+      "split": "train",
+      "root_url": "https://developers.cloudflare.com/workers",
+      "backup_url": null,
+      "page_limit": 110,
+      "include_prefixes": [
+        "/workers"
+      ]
+    },
+    {
+      "domain": "cloud-compute",
+      "site": "flyio",
+      "split": "val",
+      "root_url": "https://fly.io/docs",
+      "backup_url": "https://vercel.com/docs",
+      "page_limit": 110
+    },
+    {
+      "domain": "cloud-compute",
+      "site": "ray",
+      "split": "test",
+      "root_url": "https://docs.ray.io",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "payments",
+      "site": "stripe",
+      "split": "train",
+      "root_url": "https://docs.stripe.com",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "payments",
+      "site": "paddle",
+      "split": "train",
+      "root_url": "https://developer.paddle.com",
+      "backup_url": null,
+      "page_limit": 110,
+      "extra_exclude_segments": [
+        "api-reference",
+        "api",
+        "reference",
+        "_modules",
+        "generated"
+      ]
+    },
+    {
+      "domain": "payments",
+      "site": "lemon-squeezy",
+      "split": "val",
+      "root_url": "https://docs.lemonsqueezy.com",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "payments",
+      "site": "adyen",
+      "split": "test",
+      "root_url": "https://docs.adyen.com",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "python-tooling",
+      "site": "uv",
+      "split": "train",
+      "root_url": "https://docs.astral.sh/uv",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "python-tooling",
+      "site": "fastapi",
+      "split": "train",
+      "root_url": "https://fastapi.tiangolo.com",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "python-tooling",
+      "site": "ruff",
+      "split": "val",
+      "root_url": "https://docs.astral.sh/ruff",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "python-tooling",
+      "site": "pydantic",
+      "split": "test",
+      "root_url": "https://docs.pydantic.dev/latest/",
+      "backup_url": "https://docs.pytest.org/en/stable/",
+      "page_limit": 110
+    },
+    {
+      "domain": "data-vector",
+      "site": "duckdb",
+      "split": "train",
+      "root_url": "https://duckdb.org/docs",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "data-vector",
+      "site": "firecrawl",
+      "split": "train",
+      "root_url": "https://docs.firecrawl.dev",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "data-vector",
+      "site": "polars",
+      "split": "val",
+      "root_url": "https://docs.pola.rs",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "data-vector",
+      "site": "qdrant",
+      "split": "test",
+      "root_url": "https://qdrant.tech/documentation",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "mobile-analytics",
+      "site": "adapty",
+      "split": "train",
+      "root_url": "https://adapty.io/docs",
+      "backup_url": null,
+      "page_limit": 110,
+      "include_prefixes": [
+        "/docs"
+      ]
+    },
+    {
+      "domain": "mobile-analytics",
+      "site": "amplitude",
+      "split": "train",
+      "root_url": "https://amplitude.com/docs",
+      "backup_url": null,
+      "page_limit": 110,
+      "include_prefixes": [
+        "/docs"
+      ]
+    },
+    {
+      "domain": "mobile-analytics",
+      "site": "revenuecat",
+      "split": "val",
+      "root_url": "https://www.revenuecat.com/docs",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "mobile-analytics",
+      "site": "posthog",
+      "split": "test",
+      "root_url": "https://posthog.com/docs",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "databases",
+      "site": "supabase",
+      "split": "train",
+      "root_url": "https://supabase.com/docs",
+      "backup_url": null,
+      "page_limit": 110,
+      "include_prefixes": [
+        "/docs"
+      ]
+    },
+    {
+      "domain": "databases",
+      "site": "neon",
+      "split": "train",
+      "root_url": "https://neon.com/docs",
+      "backup_url": null,
+      "page_limit": 110,
+      "include_prefixes": [
+        "/docs"
+      ]
+    },
+    {
+      "domain": "databases",
+      "site": "turso",
+      "split": "val",
+      "root_url": "https://docs.turso.tech",
+      "backup_url": null,
+      "page_limit": 110
+    },
+    {
+      "domain": "databases",
+      "site": "convex",
+      "split": "test",
+      "root_url": "https://docs.convex.dev",
+      "backup_url": null,
+      "page_limit": 110
+    }
   ]
 }
