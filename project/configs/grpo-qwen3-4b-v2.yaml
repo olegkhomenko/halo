@@ -38,9 +38,9 @@ rollout_backend: vllm
 rollout_server_url: "http://127.0.0.1:8000"
 rollout_group_port: 51216
 rollout_connection_timeout: 600.0
-rollout_temperature: 0.7
+rollout_temperature: 1.0
 rollout_max_tokens: 512
-rollout_actor_budget: 8
+rollout_actor_budget: 4
 
 dataset: project/artifacts/dataset/train.jsonl
 prompt_field: question

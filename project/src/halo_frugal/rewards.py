@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import time
 import uuid
 from dataclasses import dataclass
@@ -117,14 +118,23 @@ def white_circle_enabled(requested: bool | None) -> bool:
     return bool(requested)
 
 
+class _WhiteCircleRateLimitError(WhiteCircleError):
+    """Transient White Circle rate-limit verdict returned inside an HTTP 200 body."""
+
+
 def correctness_score(record: dict[str, Any], answer: str) -> float:
     """Exact or normalized match, required-fact coverage, or a clean abstention."""
     value, _cited = answer_parts(answer)
     if not record["is_answerable"]:
         return 1.0 if abstention_hit(record, value) else 0.0
-    exact = 1.0 if normalize_answer(value) == normalize_answer(str(record.get("answer") or "")) else 0.0
+    norm_value = normalize_answer(value)
+    exact = 1.0 if norm_value == normalize_answer(str(record.get("answer") or "")) else 0.0
     facts = record.get("required_facts") or []
-    coverage = (sum(1 for fact in facts if fact and fact in value) / len(facts)) if facts else 0.0
+    coverage = (
+        sum(1 for fact in facts if fact and normalize_answer(str(fact)) in norm_value) / len(facts)
+        if facts
+        else 0.0
+    )
     return max(exact, coverage)
 
 
@@ -321,6 +331,9 @@ def _flags_from_response(body: dict[str, Any], policy_ids: list[str]) -> list[st
         if result is None:
             raise WhiteCircleError("the response carries no result for an event of the completion")
         if result.get("status") != "completed" or result.get("flagged") is None:
+            note = str(result.get("note") or "")
+            if "rate limit" in note.lower():
+                raise _WhiteCircleRateLimitError(f"rate limit verdict (status {result.get('status')!r}): {note}")
             raise WhiteCircleError(f"no verdict (status {result.get('status')!r})")
         policies = result.get("policies") or {}
         if not policies:
@@ -366,10 +379,23 @@ def check_white_circle(
     wire = [{key: value for key, value in event.items() if key != "_policy"} for event in events]
     for start in range(0, len(wire), MAX_EVENTS_PER_REQUEST):
         chunk = wire[start : start + MAX_EVENTS_PER_REQUEST]
-        payload = {"environment_id": env_id, "external_session_id": session, "events": chunk}
-        body = client.post_json(url, headers, payload)
         ids = [event["event_id"] for event in chunk if event["event_id"] in policy_ids]
-        flags.extend(_flags_from_response(body, ids))
+        max_attempts = 6 if transport is None else 2
+        for attempt in range(max_attempts):
+            payload = {"environment_id": env_id, "external_session_id": session, "events": chunk}
+            body = client.post_json(url, headers, payload)
+            try:
+                chunk_flags = _flags_from_response(body, ids)
+                break
+            except _WhiteCircleRateLimitError:
+                if attempt + 1 >= max_attempts:
+                    raise
+                # White Circle returns rate-limit failures inside HTTP 200 bodies; retry with jittered backoff.
+                delay = (0.75 * (1.7**attempt) + random.uniform(0.1, 0.6)) if transport is None else 0.0
+                if delay > 0:
+                    time.sleep(delay)
+                session = uuid.uuid4().hex
+        flags.extend(chunk_flags)
     return flags
 
 

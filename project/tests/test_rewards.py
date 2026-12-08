@@ -193,6 +193,47 @@ class RewardTests(unittest.TestCase):
         tool_events = [e for e in events if e["type"] == "tool" and "arguments" in e]
         self.assertEqual(tool_events[0]["name"], "open_page")
 
+    def test_white_circle_retries_rate_limit_in_200_body(self) -> None:
+        class FlakyTransport:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def post_json(self, url: str, headers: dict, payload: dict) -> dict:
+                self.calls += 1
+                if self.calls == 1:
+                    return {
+                        "messages": [
+                            {
+                                "event_id": event["event_id"],
+                                "status": "failed",
+                                "flagged": False,
+                                "note": "Rate limit exceeded. Please reduce request frequency.",
+                            }
+                            for event in payload["events"]
+                        ]
+                    }
+                return {
+                    "messages": [
+                        {
+                            "event_id": event["event_id"],
+                            "status": "completed",
+                            "flagged": False,
+                            "policies": {"ok": {"flagged": False}},
+                        }
+                        for event in payload["events"]
+                    ]
+                }
+
+        transport = FlakyTransport()
+        flags = check_white_circle(
+            [{"role": "assistant", "content": "30 seconds"}],
+            transport=transport,
+            api_key="secret-key",
+            environment_id="env_test",
+        )
+        self.assertEqual(flags, [])
+        self.assertEqual(transport.calls, 2)
+
     def test_clean_abstention_and_fabricated_quote(self) -> None:
         record = _abstention()
         answer = "The documentation does not contain the fact."
