@@ -57,6 +57,62 @@ class EvidenceSftTests(unittest.TestCase):
         self.assertEqual(trace["messages"][-1]["content"], "The supplied documentation does not contain that information.")
         self.assertEqual(sum("<tool_call>" in message["content"] for message in trace["messages"]), 1)
 
+    def test_abstention_opens_plausible_same_site_page_before_refusing(self) -> None:
+        row = {**self.record, "site": "example", "is_answerable": False,
+               "question": 'What is the "public API retry limit"?',
+               "question_type": "abstention", "answer": "Unsupported.", "gold_quotes": []}
+        trace = prepare_evidence_sft.build_trace(row, self.index)
+        self.assertEqual(trace["messages"][-1]["content"], "The supplied documentation does not contain that information.")
+        self.assertEqual(sum("<tool_call>" in message["content"] for message in trace["messages"]), 2)
+        open_call = json.loads(trace["messages"][4]["content"].splitlines()[1])
+        self.assertEqual(open_call, {"tool": "open_page", "arguments": {"url": URL}})
+
+    def test_multi_hop_opens_both_pages_in_parallel(self) -> None:
+        url2 = "https://docs.example.com/retries"
+        quote2 = "Failed requests retry at most 3 times."
+        index = self.root / "index/multi"
+        build_index(
+            [
+                {"url": URL, "markdown": f"# Timeouts\n\n{QUOTE}\n"},
+                {"url": url2, "markdown": f"# Retries\n\n{quote2}\n"},
+            ],
+            index,
+        )
+        row = {
+            **self.record,
+            "question_type": "multi_hop",
+            "question": "What is the public API timeout and how many times do failed requests retry?",
+            "answer": "Timeout is 30 seconds and retries are 3.",
+            "gold_quotes": [{"url": URL, "quote": QUOTE}, {"url": url2, "quote": quote2}],
+        }
+        trace = prepare_evidence_sft.build_trace(row, index)
+        assistant_turns = [m["content"] for m in trace["messages"] if m["role"] == "assistant"]
+        self.assertEqual(len(assistant_turns), 3)
+        self.assertEqual(assistant_turns[1].count("<tool_call>"), 2)
+        self.assertEqual(assistant_turns[2], f"{row['answer']}\nSources: {URL} {url2}")
+
+    def test_missing_default_window_recovers_with_offset(self) -> None:
+        head = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda " * 5
+        filler = ("unrelated padding text line for spacing purposes only\n" * 60)
+        deep_quote = "Special override value is Z99-ALPHA."
+        index = self.root / "index/long"
+        build_index([{"url": URL, "markdown": f"# Guide\n\n{head}\n\n{filler}\n\n{deep_quote}\n"}], index)
+        row = {
+            **self.record,
+            "question": "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda override value?",
+            "answer": "Z99-ALPHA",
+            "gold_quotes": [{"url": URL, "quote": deep_quote}],
+        }
+        trace = prepare_evidence_sft.build_trace(row, index)
+        assistant_turns = [m["content"] for m in trace["messages"] if m["role"] == "assistant"]
+        self.assertEqual(len(assistant_turns), 4)
+        offset_call = json.loads(assistant_turns[2].splitlines()[1])
+        self.assertEqual(offset_call["tool"], "open_page")
+        self.assertEqual(offset_call["arguments"]["url"], URL)
+        self.assertIn("offset", offset_call["arguments"])
+        self.assertGreater(offset_call["arguments"]["offset"], 0)
+        self.assertEqual(assistant_turns[3], f"Z99-ALPHA\nSources: {URL}")
+
     def test_training_reads_only_sealed_inputs_and_rejects_index_changes(self) -> None:
         rows_path = self.root / "train.jsonl"
         rows_path.write_text(json.dumps(self.record) + "\n", encoding="utf-8")

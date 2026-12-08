@@ -86,19 +86,29 @@ def train(run_id: str, input_digest: str, volume) -> dict:
     print(f"Verified {len(rows)} tokenized conversations. Longest sequence has {max_tokens} tokens.", flush=True)
 
     config = run_training(destination, yaml.safe_dump(recipe, sort_keys=False))
+    checkpoints = sorted(
+        (path for path in destination.glob("checkpoint-*") if (path / "adapter_config.json").is_file()),
+        key=lambda path: int(path.name.split("-")[-1]),
+    )
     checkpoint = destination / "checkpoint-100"
-    config_path = checkpoint / "adapter_config.json"
-    adapter_config = json.loads(config_path.read_bytes())
-    if adapter_config["base_model_name_or_path"] != BASE_MODEL["id"]:
-        raise ValueError("saved adapter names a different base model")
-    adapter_digests = {}
-    for file in (config_path, checkpoint / "adapter_model.safetensors"):
-        with file.open("rb") as handle:
-            adapter_digests[file.name] = hashlib.file_digest(handle, "sha256").hexdigest()
+    if not (checkpoint / "adapter_config.json").is_file():
+        raise ValueError("training finished without saving checkpoint-100")
+    checkpoint_digests = {}
+    for saved in checkpoints:
+        cfg_path = saved / "adapter_config.json"
+        adapter_cfg = json.loads(cfg_path.read_bytes())
+        if adapter_cfg["base_model_name_or_path"] != BASE_MODEL["id"]:
+            raise ValueError(f"saved adapter {saved.name} names a different base model")
+        digests = {}
+        for file in (cfg_path, saved / "adapter_model.safetensors"):
+            with file.open("rb") as handle:
+                digests[file.name] = hashlib.file_digest(handle, "sha256").hexdigest()
+        checkpoint_digests[saved.name] = digests
     receipt = {"checkpoint": str(checkpoint), "base_model": BASE_MODEL, "training_sha256": input_digest,
                "training_seed": recipe["seed"], "conversations": len(rows), "max_tokens": max_tokens,
                "recipe_sha256": hashlib.sha256(config.read_bytes()).hexdigest(),
-               "gpu": gpu, "adapter_sha256": adapter_digests}
+               "gpu": gpu, "adapter_sha256": checkpoint_digests["checkpoint-100"],
+               "checkpoints": checkpoint_digests}
     (destination / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     volume.commit()
     return receipt
@@ -107,17 +117,18 @@ def train(run_id: str, input_digest: str, volume) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--conversations", type=Path, required=True)
+    parser.add_argument("--recipe", type=Path, default=RECIPE, help="Halo SFT YAML recipe")
     parser.add_argument("--run-id", required=True, help="new identifier for the saved checkpoint directory")
     parser.add_argument("--receipt", type=Path, required=True)
     parser.add_argument("--dry-run", action="store_true", help="print the staged files and exit offline")
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9-]{1,48}", args.run_id) or not args.run_id.strip("-"):
         parser.error("use a run ID of 1 to 48 ASCII letters, digits, or hyphens")
-    if not args.conversations.is_file() or args.receipt.exists():
-        parser.error("supply an existing conversation file and a new receipt path")
+    if not args.conversations.is_file() or not args.recipe.is_file() or args.receipt.exists():
+        parser.error("supply an existing conversation file, an existing recipe, and a new receipt path")
     digest = hashlib.sha256(args.conversations.read_bytes()).hexdigest()
     if args.dry_run:
-        print(json.dumps({"inputs": [str(args.conversations), str(RECIPE)], "training_sha256": digest,
+        print(json.dumps({"inputs": [str(args.conversations), str(args.recipe)], "training_sha256": digest,
                           "base_model": BASE_MODEL, "checkpoint": str(OUTPUTS / args.run_id / "checkpoint-100")}, indent=2))
         return 0
 
@@ -127,7 +138,7 @@ def main() -> int:
              .env({"HF_HOME": str(CACHE / "hf"), "HF_DATASETS_CACHE": str(CACHE / "hf/datasets"),
                    "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"})
              .add_local_file(args.conversations, str(TRAIN_ROWS))
-             .add_local_file(RECIPE, str(TRAIN_RECIPE)))
+             .add_local_file(args.recipe, str(TRAIN_RECIPE)))
     app = modal.App("halo-frugal-evidence-sft")
     volume = modal.Volume.from_name("halo-frugal")
     run = app.function(image=image, gpu="H100", volumes={str(CACHE): volume}, timeout=3600,

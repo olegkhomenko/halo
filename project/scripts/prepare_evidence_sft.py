@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -13,14 +14,59 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "project" / "src"))
 
 from halo_frugal.checkpoint_completer import TOOLS, resolve_template_messages  # noqa: E402
-from halo_frugal.eval_agent import MAX_SEARCH_HITS, ModelTurn, ToolCall, run_episode  # noqa: E402
+from halo_frugal.eval_agent import MAX_SEARCH_HITS, PASSAGE_CHARS, ModelTurn, ToolCall, run_episode  # noqa: E402
 from halo_frugal.eval_score import abstention_hit  # noqa: E402
 from halo_frugal.finalize import BASE_MODEL, PROTECTED, Record  # noqa: E402
 from halo_frugal.generate import read_jsonl  # noqa: E402
+from halo_frugal.index_store import open_page, search_docs  # noqa: E402
 
 
 class UnreachableEvidence(ValueError):
     """The demonstration would require evidence outside the available tool responses."""
+
+
+def _search_clauses(question: str) -> list[str]:
+    """Derive focused sub-queries from a compound question without peeking at gold URLs."""
+    parts = [part.strip(" ?!.,;:") for part in re.split(r"\band\b|\bversus\b|[,;?]", question)]
+    return [part for part in parts if len(part.split()) >= 3 and part != question.strip(" ?!.,;:")]
+
+
+def _choose_followup_query(index: Path, question: str, missing_urls: set[str]) -> str | None:
+    """Return the first question clause whose top search hits cover all missing URLs."""
+    for clause in _search_clauses(question):
+        found = {hit["url"] for hit in search_docs(index, clause, k=MAX_SEARCH_HITS)}
+        if missing_urls <= found:
+            return clause
+    return None
+
+
+def _passage_offset(page_text: str, quote: str, default_start: int, default_end: int) -> int | None:
+    """Pick a clean offset covering `quote`, preferring natural chunk boundaries."""
+    pos = page_text.find(quote)
+    if pos < 0 or len(quote) > PASSAGE_CHARS:
+        return None
+    quote_end = pos + len(quote)
+    candidates = [
+        0,
+        default_end,
+        max(0, default_start - PASSAGE_CHARS),
+        (pos // 1000) * 1000,
+        max(0, pos - 100),
+    ]
+    for offset in candidates:
+        end = min(offset + PASSAGE_CHARS, len(page_text))
+        if offset <= pos and quote_end <= end:
+            return offset
+    return None
+
+
+def _site_matches_url(site: str | None, url: str) -> bool:
+    """Check whether a search hit belongs to the question's documentation site."""
+    if not site:
+        return False
+    tokens = [token for token in re.split(r"[^a-z0-9]+", site.lower()) if len(token) >= 2]
+    lowered = url.lower()
+    return any(token in lowered for token in tokens)
 
 
 def build_trace(record: Record, index: Path) -> Record:
@@ -30,12 +76,50 @@ def build_trace(record: Record, index: Path) -> Record:
     question = record["question"]
     gold = record["gold_quotes"]
     urls = list(dict.fromkeys(item["url"] for item in gold))
-    calls = [ToolCall("open_page", {"url": url}, True, "") for url in urls]
     transcript: list[dict[str, str]] = []
     turn = 0
+    found_urls: set[str] = set()
+    opened_urls: set[str] = set()
+    opened_passages: list[dict[str, object]] = []
+    pending_missing_urls: list[str] = []
+
+    def _collect_observations(messages: list[dict[str, str]]) -> None:
+        nonlocal opened_passages
+        opened_passages = []
+        for message in messages:
+            if message.get("role") != "tool":
+                continue
+            try:
+                payload = json.loads(message["content"])
+            except json.JSONDecodeError:
+                continue
+            if isinstance(payload, dict) and "length" in payload and "url" in payload:
+                opened_passages.append(payload)
+
+    def _offset_calls_for_missing_quotes() -> list[ToolCall]:
+        calls: list[ToolCall] = []
+        seen: set[tuple[str, int]] = set()
+        for quote in gold:
+            url = quote["url"]
+            if url not in opened_urls:
+                continue
+            if any(p["url"] == url and quote["quote"] in str(p["text"]) for p in opened_passages):
+                continue
+            page_text = open_page(index, url)
+            last_passage = next((p for p in reversed(opened_passages) if p["url"] == url), None)
+            default_start = int(last_passage["start"]) if last_passage else 0
+            default_end = int(last_passage["end"]) if last_passage else PASSAGE_CHARS
+            offset = _passage_offset(page_text, quote["quote"], default_start, default_end)
+            if offset is None:
+                raise UnreachableEvidence("source_passage_missing_quote")
+            key = (url, offset)
+            if key not in seen:
+                seen.add(key)
+                calls.append(ToolCall("open_page", {"url": url, "offset": offset}, True, ""))
+        return calls
 
     def demonstrate(messages: list[dict[str, str]], seed: int) -> ModelTurn:
-        nonlocal transcript, turn
+        nonlocal transcript, turn, found_urls, pending_missing_urls
         turn += 1
         transcript = list(messages)
         if turn == 1:
@@ -44,14 +128,39 @@ def build_trace(record: Record, index: Path) -> Record:
             answer = "The supplied documentation does not contain that information."
             if not abstention_hit(record, answer):
                 raise ValueError(f"invalid abstention question {record['id']}")
+            if turn == 2:
+                hits = json.loads(messages[-1]["content"])
+                if hits and _site_matches_url(record.get("site"), hits[0]["url"]):
+                    return ModelTurn("", [ToolCall("open_page", {"url": hits[0]["url"]}, True, "")])
             return ModelTurn(answer)
         if turn == 2:
-            found = {hit["url"] for hit in json.loads(messages[-1]["content"])}
-            if not urls or not set(urls) <= found:
+            if not urls:
                 raise UnreachableEvidence("source_not_in_search")
-            return ModelTurn("", calls[:1])
-        if turn == 3 and len(calls) > 1:
-            return ModelTurn("", calls[1:])
+            found_urls = {hit["url"] for hit in json.loads(messages[-1]["content"])}
+            missing = [url for url in urls if url not in found_urls]
+            calls: list[ToolCall] = []
+            for url in urls:
+                if url in found_urls:
+                    calls.append(ToolCall("open_page", {"url": url}, True, ""))
+                    opened_urls.add(url)
+            if missing:
+                followup = _choose_followup_query(index, question, set(missing))
+                if followup is None:
+                    raise UnreachableEvidence("source_not_in_search")
+                pending_missing_urls = missing
+                calls.append(ToolCall("search_docs", {"query": followup, "k": MAX_SEARCH_HITS}, True, ""))
+            return ModelTurn("", calls)
+        if turn == 3:
+            _collect_observations(messages)
+            calls = []
+            if pending_missing_urls:
+                for url in pending_missing_urls:
+                    calls.append(ToolCall("open_page", {"url": url}, True, ""))
+                    opened_urls.add(url)
+                pending_missing_urls = []
+            calls.extend(_offset_calls_for_missing_quotes())
+            if calls:
+                return ModelTurn("", calls)
         return ModelTurn(f"{record['answer']}\nSources: {' '.join(urls)}")
 
     episode = run_episode(index, question, demonstrate, seed=0)
