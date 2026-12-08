@@ -56,6 +56,7 @@ def main() -> int:
     parser.add_argument("--seed", type=int, action="append", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sft", action="store_true")
+    parser.add_argument("--evidence-sft-run", help="score a saved evidence SFT run on validation")
     parser.add_argument("--local-adapter", type=Path)
     parser.add_argument("--parallel-validation", action="store_true")
     parser.add_argument("--parallel-pairs", action="store_true",
@@ -63,6 +64,9 @@ def main() -> int:
     args = parser.parse_args()
     if args.output.exists():
         parser.error("choose a new report path")
+    if args.evidence_sft_run and (args.split != "val" or not args.evidence_sft_run.isascii()
+                                  or not args.evidence_sft_run.replace("-", "").isalnum()):
+        parser.error("use an alphanumeric evidence run ID on the validation split")
     if args.split == "test" and int(args.sft) + int(args.local_adapter is not None) != 1:
         parser.error("test requires exactly one nominated adapter")
     if args.parallel_validation and args.split != "val":
@@ -85,6 +89,8 @@ def main() -> int:
     checkpoints = {"base": str(BASE)}
     if args.sft:
         checkpoints["sft"] = str(SFT_ADAPTER)
+    if args.evidence_sft_run:
+        checkpoints["evidence_sft"] = str(CACHE / "halo-frugal/evidence-sft" / args.evidence_sft_run / "checkpoint-100")
     if args.local_adapter:
         for name in ("adapter_config.json", "adapter_model.safetensors"):
             image = image.add_local_file(args.local_adapter / name, f"/local-adapter/{name}")

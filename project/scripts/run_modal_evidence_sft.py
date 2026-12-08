@@ -1,0 +1,129 @@
+"""Train a new evidence SFT adapter on one private Modal H100."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "project" / "src"))
+
+from halo_frugal.finalize import BASE_MODEL  # noqa: E402
+from halo_frugal.launch import trainer_image  # noqa: E402
+
+CACHE = Path("/mnt/halo")
+RECIPE = ROOT / "project/configs/sft-qwen3-4b.yaml"
+INPUT = Path("/input")
+TRAIN_ROWS = INPUT / "conversations.jsonl"
+TRAIN_RECIPE = INPUT / "recipe.yaml"
+OUTPUTS = CACHE / "halo-frugal/evidence-sft"
+
+
+def verify_tokenization(rows: list[dict], recipe: dict, tokenizer) -> int:
+    """Return the longest rendered sample, rejecting dropped rows or ambiguous masking markers."""
+    lengths = []
+    marker = recipe["assistant_message_template"]
+    for row in rows:
+        messages = row[recipe["conversation_field"]]
+        text = tokenizer.apply_chat_template(messages, tools=row[recipe["tools_field"]], tokenize=False)
+        length = len(tokenizer(text, add_special_tokens=False).input_ids)
+        if length > recipe["max_length"] or text.count(marker) != sum(msg["role"] == "assistant" for msg in messages):
+            raise ValueError(f"conversation {row['id']} exceeds the sequence limit or lacks assistant mask markers")
+        lengths.append(length)
+    return max(lengths)
+
+
+def train(run_id: str, input_digest: str, volume) -> dict:
+    """Verify the staged inputs and return the checkpoint identity after committing the volume."""
+    import torch  # noqa: PLC0415
+    import yaml  # noqa: PLC0415
+    from transformers import AutoTokenizer  # noqa: PLC0415
+
+    data = TRAIN_ROWS.read_bytes()
+    if hashlib.sha256(data).hexdigest() != input_digest:
+        raise ValueError("training conversations differ from the local input digest")
+    rows = [json.loads(line) for line in data.splitlines()]
+    if len(rows) < 2 or len({row["id"] for row in rows}) != len(rows):
+        raise ValueError("training needs at least two unique conversations")
+
+    recipe = yaml.safe_load(TRAIN_RECIPE.read_bytes())
+    destination = OUTPUTS / run_id
+    if recipe["max_steps"] != 100 or recipe["save_strategy"] != "steps" or 100 % recipe["save_steps"]:
+        raise ValueError("the training recipe must save checkpoint-100")
+    recipe.update(model_name_or_path=BASE_MODEL["id"], model_revision=BASE_MODEL["revision"],
+                  dataset=str(TRAIN_ROWS), output_dir=str(destination), seed=42, report_to="none", push_to_hub=False)
+    gpu = torch.cuda.get_device_name()
+    free_gpu, _ = torch.cuda.mem_get_info()
+    if "H100" not in gpu or free_gpu < 60 * 1024**3 or shutil.disk_usage(CACHE).free < 2 * 1024**3:
+        raise RuntimeError("training needs a free H100 and space on the checkpoint volume")
+    tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL["id"], revision=BASE_MODEL["revision"], local_files_only=True)
+    max_tokens = verify_tokenization(rows, recipe, tokenizer)
+    print(f"Verified {len(rows)} tokenized conversations. Longest sequence has {max_tokens} tokens.", flush=True)
+
+    destination.mkdir(parents=True, exist_ok=False)
+    config = destination / "recipe.yaml"
+    config.write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
+    subprocess.run([sys.executable, "scripts/training/sft.py", str(config)], cwd="/workspace", check=True)
+    checkpoint = destination / "checkpoint-100"
+    config_path = checkpoint / "adapter_config.json"
+    adapter_config = json.loads(config_path.read_bytes())
+    if adapter_config["base_model_name_or_path"] != BASE_MODEL["id"]:
+        raise ValueError("saved adapter names a different base model")
+    adapter_digests = {}
+    for file in (config_path, checkpoint / "adapter_model.safetensors"):
+        with file.open("rb") as handle:
+            adapter_digests[file.name] = hashlib.file_digest(handle, "sha256").hexdigest()
+    receipt = {"checkpoint": str(checkpoint), "base_model": BASE_MODEL, "training_sha256": input_digest,
+               "training_seed": recipe["seed"], "conversations": len(rows), "max_tokens": max_tokens,
+               "recipe_sha256": hashlib.sha256(config.read_bytes()).hexdigest(),
+               "gpu": gpu, "adapter_sha256": adapter_digests}
+    (destination / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    volume.commit()
+    return receipt
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--conversations", type=Path, required=True)
+    parser.add_argument("--run-id", required=True, help="new identifier for the saved checkpoint directory")
+    parser.add_argument("--receipt", type=Path, required=True)
+    parser.add_argument("--dry-run", action="store_true", help="print the staged files and exit offline")
+    args = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,48}", args.run_id) or not args.run_id.strip("-"):
+        parser.error("use a run ID of 1 to 48 ASCII letters, digits, or hyphens")
+    if not args.conversations.is_file() or args.receipt.exists():
+        parser.error("supply an existing conversation file and a new receipt path")
+    digest = hashlib.sha256(args.conversations.read_bytes()).hexdigest()
+    if args.dry_run:
+        print(json.dumps({"inputs": [str(args.conversations), str(RECIPE)], "training_sha256": digest,
+                          "base_model": BASE_MODEL, "checkpoint": str(OUTPUTS / args.run_id / "checkpoint-100")}, indent=2))
+        return 0
+
+    import modal  # noqa: PLC0415
+
+    image = (modal.Image.from_registry(trainer_image("H100")).entrypoint([])
+             .env({"HF_HOME": str(CACHE / "hf"), "HF_DATASETS_CACHE": str(CACHE / "hf/datasets"),
+                   "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"})
+             .add_local_file(args.conversations, str(TRAIN_ROWS))
+             .add_local_file(RECIPE, str(TRAIN_RECIPE)))
+    app = modal.App("halo-frugal-evidence-sft")
+    volume = modal.Volume.from_name("halo-frugal")
+    run = app.function(image=image, gpu="H100", volumes={str(CACHE): volume}, timeout=3600,
+                       block_network=True, serialized=True, include_source=False)(train)
+    with app.run():
+        receipt = run.remote(args.run_id, digest, volume)
+    args.receipt.parent.mkdir(parents=True, exist_ok=True)
+    with args.receipt.open("x", encoding="utf-8") as handle:
+        json.dump(receipt, handle, indent=2)
+        handle.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
