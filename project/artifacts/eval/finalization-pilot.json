@@ -1,0 +1,145 @@
+{
+  "description": "Pilot on the SGLang and Ruff validation draft. Both sides scored the same 31 questions in one Modal job.",
+  "modal_app": "ap-v6pfv2TcjgNObGFuO7c4bI",
+  "source_report_sha256": "59b0b4ebd87c2594dae2cd6430c12555139e082326d0049e19aafe17e3c1b213",
+  "reports": [
+    {
+      "model": "base",
+      "seed": 0,
+      "hardware": "NVIDIA H100 80GB HBM3",
+      "split": "val",
+      "attempted": 31,
+      "base_model": {
+        "id": "Qwen/Qwen3-4B-Instruct-2507",
+        "revision": "cdbee75f17c01a7cc42f958dc650907174af0554"
+      },
+      "model_artifact": {
+        "checkpoint_path": "/__modal/volumes/vo-IMJrWpKSVr3jgYRm2ayqhk/hf/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554",
+        "kind": "base"
+      },
+      "release_manifest_sha256": "a8e0a512fb65bc8e6f6724033e01e9263ab6c6b543ee0548e6111e885af9bc2c",
+      "input_digests": {
+        "val.jsonl": "135e588a6f0a215f280b017ea01683a8b502c15572888d5166571e5c27607018",
+        "index/val/documents.json": "212af5dc96a13247e9c11cfc1f514d2c8e8b4b9ae9c3107ade32f2fea89ab8a0",
+        "index/val/bm25.json": "008c898e7c286f60b436e7f5aa15af181a5c973c12612cd435d9da2444019d00",
+        "index/val/hybrid.json": "1c91aba98d8a0a5d5bdf3c07c84485371dce996c2b25fd54df18e6031cd11b7f"
+      },
+      "scorer_sha256": {
+        "eval_model.py": "78b5152e2d465d9bec74306a5fdeead3d9c4a2110f1069614797bb6a65aecac4",
+        "checkpoint_completer.py": "0415be76b9c29f9557ca0c103b2ad9c736c379ec43f947ec6342c91ee76527f5",
+        "eval_agent.py": "104ccb4df6dffe04a11eee84dc0727543d79a0c9a5952c2cdf1a29a3f976710f",
+        "eval_score.py": "dace618cc9a7ad8dc7d2c04687b9fd3be0c533ea97a7c26a09ea0fdab88ef403",
+        "index_store.py": "11b692b70b68b063fe204e4e02268a9b9a2ddc7a5bb4bf9d8f9fa7e65e57c981"
+      },
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens_per_turn": 512,
+        "max_rounds": 4,
+        "passage_characters": 2000,
+        "token_unit": "generated_tokens"
+      },
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 0.0,
+          "denominator": 14,
+          "value": 0.0
+        },
+        "multi_hop": {
+          "score_sum": 2.0,
+          "denominator": 9,
+          "value": 0.2222222222222222
+        },
+        "abstention_accuracy": {
+          "score_sum": 0.0,
+          "denominator": 2,
+          "value": 0.0
+        },
+        "citation_precision": {
+          "score_sum": 1.0,
+          "denominator": 29,
+          "value": 0.034482758620689655
+        },
+        "troubleshooting": {
+          "score_sum": 0.6666666666666666,
+          "denominator": 6,
+          "value": 0.1111111111111111
+        }
+      },
+      "total_tokens": 5071,
+      "tool_calls": 64,
+      "malformed_calls": 0,
+      "wall_time_s": 181.396429101
+    },
+    {
+      "model": "sft",
+      "seed": 0,
+      "hardware": "NVIDIA H100 80GB HBM3",
+      "split": "val",
+      "attempted": 31,
+      "base_model": {
+        "id": "Qwen/Qwen3-4B-Instruct-2507",
+        "revision": "cdbee75f17c01a7cc42f958dc650907174af0554"
+      },
+      "model_artifact": {
+        "checkpoint_path": "/__modal/volumes/vo-IMJrWpKSVr3jgYRm2ayqhk/halo-frugal/sft-qwen3-4b-eight-sites/checkpoint-100",
+        "kind": "adapter",
+        "adapter_sha256": {
+          "adapter_config.json": "80b1a65b08fd621a208d1cea5dfbeec4f4859b6f1a11949029fb9a1b0eedff10",
+          "adapter_model.safetensors": "4f049197fcd5708093bd04e9d9f3f194ea62f0244fc3e5e37653425c457698f7"
+        }
+      },
+      "release_manifest_sha256": "a8e0a512fb65bc8e6f6724033e01e9263ab6c6b543ee0548e6111e885af9bc2c",
+      "input_digests": {
+        "val.jsonl": "135e588a6f0a215f280b017ea01683a8b502c15572888d5166571e5c27607018",
+        "index/val/documents.json": "212af5dc96a13247e9c11cfc1f514d2c8e8b4b9ae9c3107ade32f2fea89ab8a0",
+        "index/val/bm25.json": "008c898e7c286f60b436e7f5aa15af181a5c973c12612cd435d9da2444019d00",
+        "index/val/hybrid.json": "1c91aba98d8a0a5d5bdf3c07c84485371dce996c2b25fd54df18e6031cd11b7f"
+      },
+      "scorer_sha256": {
+        "eval_model.py": "78b5152e2d465d9bec74306a5fdeead3d9c4a2110f1069614797bb6a65aecac4",
+        "checkpoint_completer.py": "0415be76b9c29f9557ca0c103b2ad9c736c379ec43f947ec6342c91ee76527f5",
+        "eval_agent.py": "104ccb4df6dffe04a11eee84dc0727543d79a0c9a5952c2cdf1a29a3f976710f",
+        "eval_score.py": "dace618cc9a7ad8dc7d2c04687b9fd3be0c533ea97a7c26a09ea0fdab88ef403",
+        "index_store.py": "11b692b70b68b063fe204e4e02268a9b9a2ddc7a5bb4bf9d8f9fa7e65e57c981"
+      },
+      "decoding": {
+        "do_sample": false,
+        "max_new_tokens_per_turn": 512,
+        "max_rounds": 4,
+        "passage_characters": 2000,
+        "token_unit": "generated_tokens"
+      },
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 0.0,
+          "denominator": 14,
+          "value": 0.0
+        },
+        "multi_hop": {
+          "score_sum": 1.5,
+          "denominator": 9,
+          "value": 0.16666666666666666
+        },
+        "abstention_accuracy": {
+          "score_sum": 0.0,
+          "denominator": 2,
+          "value": 0.0
+        },
+        "citation_precision": {
+          "score_sum": 0.0,
+          "denominator": 29,
+          "value": 0.0
+        },
+        "troubleshooting": {
+          "score_sum": 0.3333333333333333,
+          "denominator": 6,
+          "value": 0.05555555555555555
+        }
+      },
+      "total_tokens": 3795,
+      "tool_calls": 76,
+      "malformed_calls": 0,
+      "wall_time_s": 201.11192298499984
+    }
+  ]
+}
