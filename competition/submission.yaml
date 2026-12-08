@@ -62,7 +62,7 @@ run:
   command: ""       # ONE command that reproduces your result
   config: ""        # path of the configuration it uses, if any
   gpus: 1           # GPUs it needs, 1 to 8, on one node
-  hardware: ""      # GPU type you measured on: H100 | H200 | B200 | B300 | RTX 6000 PRO. You are ranked per type.
+  hardware: "H100"
   minutes: null     # how long the command takes on that hardware
 
 # ------------------------------------------------------------------------------------------------------------
@@ -73,18 +73,45 @@ run:
 # and the same data. With a reference row, python scripts/benchmarks/reference/compare.py run measures both,
 # and compare.py report prints the block for this section (README, "Measuring an optimization").
 result:
-  metric: ""        # what you measured, for example "tokens per second per GPU" or "task success"
-  unit: ""
-  baseline: null    # headline number WITHOUT your change (base commit, or the base model)
-  value: null       # the same WITH it
-  repeats: null     # how many times you measured each side. At least 3.
+  metric: "Exact-parameter accuracy"
+  unit: "fraction"
+  baseline: 0.0
+  value: 0.07142857142857142
+  repeats: 3
   seed: null
-  conditions: ""    # anything else that fixes the measurement: batch size, context length, sampling settings
+  conditions: "Paired evaluation seeds 0, 1, and 2. The base and SFT adapter ran sequentially on the same H100 for each seed. Each side scored all 80 reserved questions from Adyen, Convex, PostHog, and Qdrant, including 28 exact-parameter questions. Greedy decoding, at most four model turns and 512 generated tokens per turn, with 2,000-character passages. Episode time sums per-question scorer time."
   # Every point you measured, slowdowns included, and every point your category requires. A submission that
   # leaves one out isn't judged. For SFT step time the required points are sequence lengths 1k, 2k, 4k, 8k,
   # 16k and 32k, each at batch size 1 and at the largest batch that fits. Long-context work also needs 64k
   # and 128k.
-  points: []        # - {label: "seq 4k, batch 1", baseline: 41200, value: 48900}
+  points:
+    - {label: "Seed 0 Exact-parameter accuracy", baseline: 0.0, value: 0.07142857142857142}
+    - {label: "Seed 0 Multi-hop fact coverage", baseline: 0.15972222222222224, value: 0.1388888888888889}
+    - {label: "Seed 0 Abstention accuracy", baseline: 0.0, value: 0.0}
+    - {label: "Seed 0 Supported citation score", baseline: 0.1388888888888889, value: 0.0}
+    - {label: "Seed 0 Troubleshooting fact coverage", baseline: 0.275, value: 0.125}
+    - {label: "Seed 0 Generated tokens", baseline: 12988, value: 10076}
+    - {label: "Seed 0 Tool calls", baseline: 154, value: 207}
+    - {label: "Seed 0 Malformed tool calls", baseline: 9, value: 0}
+    - {label: "Seed 0 Episode time (seconds)", baseline: 634.9702279330002, value: 842.7231470420012}
+    - {label: "Seed 1 Exact-parameter accuracy", baseline: 0.0, value: 0.07142857142857142}
+    - {label: "Seed 1 Multi-hop fact coverage", baseline: 0.15972222222222224, value: 0.1388888888888889}
+    - {label: "Seed 1 Abstention accuracy", baseline: 0.0, value: 0.0}
+    - {label: "Seed 1 Supported citation score", baseline: 0.125, value: 0.0}
+    - {label: "Seed 1 Troubleshooting fact coverage", baseline: 0.275, value: 0.125}
+    - {label: "Seed 1 Generated tokens", baseline: 13054, value: 10114}
+    - {label: "Seed 1 Tool calls", baseline: 154, value: 208}
+    - {label: "Seed 1 Malformed tool calls", baseline: 6, value: 0}
+    - {label: "Seed 1 Episode time (seconds)", baseline: 320.2449807399998, value: 445.05679421699944}
+    - {label: "Seed 2 Exact-parameter accuracy", baseline: 0.0, value: 0.07142857142857142}
+    - {label: "Seed 2 Multi-hop fact coverage", baseline: 0.15972222222222224, value: 0.1388888888888889}
+    - {label: "Seed 2 Abstention accuracy", baseline: 0.0, value: 0.0}
+    - {label: "Seed 2 Supported citation score", baseline: 0.1111111111111111, value: 0.0}
+    - {label: "Seed 2 Troubleshooting fact coverage", baseline: 0.275, value: 0.125}
+    - {label: "Seed 2 Generated tokens", baseline: 12899, value: 10143}
+    - {label: "Seed 2 Tool calls", baseline: 154, value: 207}
+    - {label: "Seed 2 Malformed tool calls", baseline: 9, value: 0}
+    - {label: "Seed 2 Episode time (seconds)", baseline: 615.392514817, value: 832.5750404950006}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -163,11 +190,12 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
 artifacts:
   - "project/artifacts/eval/finalization-pilot.json"
   - "project/artifacts/eval/finalization-validation.json"
+  - "project/artifacts/eval/finalization-reserved.json"
 agents:             # coding agents used: - {name: "Claude Code", model: "..."}
   - {name: "Grok", model: "Grok 4.7"}
   - {name: "Codex", model: "GPT-6.2"}
 notes: ""           # free form: anything else the judges should know
-limitations: ""     # free form: where it does not help, what it costs, what you did not test
+limitations: "SFT lost supported citations, multi-hop fact coverage, and troubleshooting fact coverage. It used more tool calls and took longer across all reserved pairs. Abstention scores were zero for both models. This draft is pending redistribution review and an anonymous Hub rerun."
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.

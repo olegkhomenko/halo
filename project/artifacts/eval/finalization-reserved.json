@@ -1,0 +1,947 @@
+{
+  "split": "test",
+  "source_report_sha256": "de84267e96b60dd352fec97ccb8f3e61b7253fc6fd3f3f572ff7035e521b92f3",
+  "hardware": "NVIDIA H100 80GB HBM3",
+  "decoding": {
+    "do_sample": false,
+    "max_new_tokens_per_turn": 512,
+    "max_rounds": 4,
+    "passage_characters": 2000,
+    "token_unit": "generated_tokens"
+  },
+  "scorer_sha256": {
+    "eval_model.py": "414b411d2724aac60013388ac5ebd073d273a29c27f969b3f8e1b4887cd8812f",
+    "checkpoint_completer.py": "0415be76b9c29f9557ca0c103b2ad9c736c379ec43f947ec6342c91ee76527f5",
+    "eval_agent.py": "f5722e2d0a17e562d6d6fa057a5051e6e5995260ef23ebb65059623fb511470f",
+    "eval_score.py": "f4805e13ab2bdef6567914ab3f0f5b10439e397096c01ef41573cccecbb0ae69",
+    "index_store.py": "11b692b70b68b063fe204e4e02268a9b9a2ddc7a5bb4bf9d8f9fa7e65e57c981"
+  },
+  "base_model": {
+    "id": "Qwen/Qwen3-4B-Instruct-2507",
+    "revision": "cdbee75f17c01a7cc42f958dc650907174af0554"
+  },
+  "release_manifest_sha256": "5b5445e88a9ee10e198c0ce9bf3b62d9ba9d54b8b29fb3f9295de409020b768d",
+  "input_digests": {
+    "test.jsonl": "11c1df782b2d7790985351a1b4119d6c6766949657c751a3303c9770068767b0",
+    "index/test/documents.json": "22cd9c57b943f300f1889e2c7f1b3eb8391227b8f23ec7441b1a89b8657efc1e",
+    "index/test/bm25.json": "326711d7fc7a79f6f4cd0d0a38241e242a08ad3c7d1436a7967363b195fa5561",
+    "index/test/hybrid.json": "3e256cbf88c921d60130778ab0b10df58e6a6c6ddd2510076044ae0feeb661f2"
+  },
+  "selected_adapter": "sft",
+  "points": [
+    {
+      "label": "base",
+      "seed": 0,
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 0.0,
+          "denominator": 28,
+          "value": 0.0
+        },
+        "multi_hop": {
+          "score_sum": 3.8333333333333335,
+          "denominator": 24,
+          "value": 0.15972222222222224
+        },
+        "abstention_accuracy": {
+          "score_sum": 0.0,
+          "denominator": 8,
+          "value": 0.0
+        },
+        "citation_precision": {
+          "score_sum": 10.0,
+          "denominator": 72,
+          "value": 0.1388888888888889
+        },
+        "troubleshooting": {
+          "score_sum": 5.5,
+          "denominator": 20,
+          "value": 0.275
+        }
+      },
+      "site_metrics": {
+        "adyen": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 4.0,
+            "denominator": 18,
+            "value": 0.2222222222222222
+          },
+          "troubleshooting": {
+            "score_sum": 1.5,
+            "denominator": 5,
+            "value": 0.3
+          }
+        },
+        "convex": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 2.5,
+            "denominator": 6,
+            "value": 0.4166666666666667
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 2.0,
+            "denominator": 18,
+            "value": 0.1111111111111111
+          },
+          "troubleshooting": {
+            "score_sum": 1.5,
+            "denominator": 5,
+            "value": 0.3
+          }
+        },
+        "posthog": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 2.0,
+            "denominator": 18,
+            "value": 0.1111111111111111
+          },
+          "troubleshooting": {
+            "score_sum": 1.0,
+            "denominator": 5,
+            "value": 0.2
+          }
+        },
+        "qdrant": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 1.3333333333333333,
+            "denominator": 6,
+            "value": 0.2222222222222222
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 2.0,
+            "denominator": 18,
+            "value": 0.1111111111111111
+          },
+          "troubleshooting": {
+            "score_sum": 1.5,
+            "denominator": 5,
+            "value": 0.3
+          }
+        }
+      },
+      "model_artifact": {
+        "checkpoint_path": "/__modal/volumes/vo-IMJrWpKSVr3jgYRm2ayqhk/hf/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554",
+        "kind": "base"
+      },
+      "attempted": 80,
+      "total_tokens": 12988,
+      "tool_calls": 154,
+      "malformed_calls": 9,
+      "wall_time_s": 634.9702279330002
+    },
+    {
+      "label": "sft",
+      "seed": 0,
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 2.0,
+          "denominator": 28,
+          "value": 0.07142857142857142
+        },
+        "multi_hop": {
+          "score_sum": 3.3333333333333335,
+          "denominator": 24,
+          "value": 0.1388888888888889
+        },
+        "abstention_accuracy": {
+          "score_sum": 0.0,
+          "denominator": 8,
+          "value": 0.0
+        },
+        "citation_precision": {
+          "score_sum": 0.0,
+          "denominator": 72,
+          "value": 0.0
+        },
+        "troubleshooting": {
+          "score_sum": 2.5,
+          "denominator": 20,
+          "value": 0.125
+        }
+      },
+      "site_metrics": {
+        "adyen": {
+          "exact_parameter": {
+            "score_sum": 2.0,
+            "denominator": 7,
+            "value": 0.2857142857142857
+          },
+          "multi_hop": {
+            "score_sum": 1.0,
+            "denominator": 6,
+            "value": 0.16666666666666666
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 2.0,
+            "denominator": 5,
+            "value": 0.4
+          }
+        },
+        "convex": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 1.5,
+            "denominator": 6,
+            "value": 0.25
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.5,
+            "denominator": 5,
+            "value": 0.1
+          }
+        },
+        "posthog": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 5,
+            "value": 0.0
+          }
+        },
+        "qdrant": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.8333333333333333,
+            "denominator": 6,
+            "value": 0.13888888888888887
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 5,
+            "value": 0.0
+          }
+        }
+      },
+      "model_artifact": {
+        "checkpoint_path": "/__modal/volumes/vo-IMJrWpKSVr3jgYRm2ayqhk/halo-frugal/sft-qwen3-4b-eight-sites/checkpoint-100",
+        "kind": "adapter",
+        "adapter_sha256": {
+          "adapter_config.json": "80b1a65b08fd621a208d1cea5dfbeec4f4859b6f1a11949029fb9a1b0eedff10",
+          "adapter_model.safetensors": "4f049197fcd5708093bd04e9d9f3f194ea62f0244fc3e5e37653425c457698f7"
+        }
+      },
+      "attempted": 80,
+      "total_tokens": 10076,
+      "tool_calls": 207,
+      "malformed_calls": 0,
+      "wall_time_s": 842.7231470420012
+    },
+    {
+      "label": "base",
+      "seed": 1,
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 0.0,
+          "denominator": 28,
+          "value": 0.0
+        },
+        "multi_hop": {
+          "score_sum": 3.8333333333333335,
+          "denominator": 24,
+          "value": 0.15972222222222224
+        },
+        "abstention_accuracy": {
+          "score_sum": 0.0,
+          "denominator": 8,
+          "value": 0.0
+        },
+        "citation_precision": {
+          "score_sum": 9.0,
+          "denominator": 72,
+          "value": 0.125
+        },
+        "troubleshooting": {
+          "score_sum": 5.5,
+          "denominator": 20,
+          "value": 0.275
+        }
+      },
+      "site_metrics": {
+        "adyen": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 4.0,
+            "denominator": 18,
+            "value": 0.2222222222222222
+          },
+          "troubleshooting": {
+            "score_sum": 1.5,
+            "denominator": 5,
+            "value": 0.3
+          }
+        },
+        "convex": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 2.5,
+            "denominator": 6,
+            "value": 0.4166666666666667
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 1.0,
+            "denominator": 18,
+            "value": 0.05555555555555555
+          },
+          "troubleshooting": {
+            "score_sum": 1.5,
+            "denominator": 5,
+            "value": 0.3
+          }
+        },
+        "posthog": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 2.0,
+            "denominator": 18,
+            "value": 0.1111111111111111
+          },
+          "troubleshooting": {
+            "score_sum": 1.0,
+            "denominator": 5,
+            "value": 0.2
+          }
+        },
+        "qdrant": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 1.3333333333333333,
+            "denominator": 6,
+            "value": 0.2222222222222222
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 2.0,
+            "denominator": 18,
+            "value": 0.1111111111111111
+          },
+          "troubleshooting": {
+            "score_sum": 1.5,
+            "denominator": 5,
+            "value": 0.3
+          }
+        }
+      },
+      "model_artifact": {
+        "checkpoint_path": "/__modal/volumes/vo-IMJrWpKSVr3jgYRm2ayqhk/hf/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554",
+        "kind": "base"
+      },
+      "attempted": 80,
+      "total_tokens": 13054,
+      "tool_calls": 154,
+      "malformed_calls": 6,
+      "wall_time_s": 320.2449807399998
+    },
+    {
+      "label": "sft",
+      "seed": 1,
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 2.0,
+          "denominator": 28,
+          "value": 0.07142857142857142
+        },
+        "multi_hop": {
+          "score_sum": 3.3333333333333335,
+          "denominator": 24,
+          "value": 0.1388888888888889
+        },
+        "abstention_accuracy": {
+          "score_sum": 0.0,
+          "denominator": 8,
+          "value": 0.0
+        },
+        "citation_precision": {
+          "score_sum": 0.0,
+          "denominator": 72,
+          "value": 0.0
+        },
+        "troubleshooting": {
+          "score_sum": 2.5,
+          "denominator": 20,
+          "value": 0.125
+        }
+      },
+      "site_metrics": {
+        "adyen": {
+          "exact_parameter": {
+            "score_sum": 2.0,
+            "denominator": 7,
+            "value": 0.2857142857142857
+          },
+          "multi_hop": {
+            "score_sum": 1.0,
+            "denominator": 6,
+            "value": 0.16666666666666666
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 2.0,
+            "denominator": 5,
+            "value": 0.4
+          }
+        },
+        "convex": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 1.5,
+            "denominator": 6,
+            "value": 0.25
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.5,
+            "denominator": 5,
+            "value": 0.1
+          }
+        },
+        "posthog": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 5,
+            "value": 0.0
+          }
+        },
+        "qdrant": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.8333333333333333,
+            "denominator": 6,
+            "value": 0.13888888888888887
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 5,
+            "value": 0.0
+          }
+        }
+      },
+      "model_artifact": {
+        "checkpoint_path": "/__modal/volumes/vo-IMJrWpKSVr3jgYRm2ayqhk/halo-frugal/sft-qwen3-4b-eight-sites/checkpoint-100",
+        "kind": "adapter",
+        "adapter_sha256": {
+          "adapter_config.json": "80b1a65b08fd621a208d1cea5dfbeec4f4859b6f1a11949029fb9a1b0eedff10",
+          "adapter_model.safetensors": "4f049197fcd5708093bd04e9d9f3f194ea62f0244fc3e5e37653425c457698f7"
+        }
+      },
+      "attempted": 80,
+      "total_tokens": 10114,
+      "tool_calls": 208,
+      "malformed_calls": 0,
+      "wall_time_s": 445.05679421699944
+    },
+    {
+      "label": "base",
+      "seed": 2,
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 0.0,
+          "denominator": 28,
+          "value": 0.0
+        },
+        "multi_hop": {
+          "score_sum": 3.8333333333333335,
+          "denominator": 24,
+          "value": 0.15972222222222224
+        },
+        "abstention_accuracy": {
+          "score_sum": 0.0,
+          "denominator": 8,
+          "value": 0.0
+        },
+        "citation_precision": {
+          "score_sum": 8.0,
+          "denominator": 72,
+          "value": 0.1111111111111111
+        },
+        "troubleshooting": {
+          "score_sum": 5.5,
+          "denominator": 20,
+          "value": 0.275
+        }
+      },
+      "site_metrics": {
+        "adyen": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 4.0,
+            "denominator": 18,
+            "value": 0.2222222222222222
+          },
+          "troubleshooting": {
+            "score_sum": 1.5,
+            "denominator": 5,
+            "value": 0.3
+          }
+        },
+        "convex": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 2.5,
+            "denominator": 6,
+            "value": 0.4166666666666667
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 2.0,
+            "denominator": 18,
+            "value": 0.1111111111111111
+          },
+          "troubleshooting": {
+            "score_sum": 1.5,
+            "denominator": 5,
+            "value": 0.3
+          }
+        },
+        "posthog": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 1.0,
+            "denominator": 18,
+            "value": 0.05555555555555555
+          },
+          "troubleshooting": {
+            "score_sum": 1.0,
+            "denominator": 5,
+            "value": 0.2
+          }
+        },
+        "qdrant": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 1.3333333333333333,
+            "denominator": 6,
+            "value": 0.2222222222222222
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 1.0,
+            "denominator": 18,
+            "value": 0.05555555555555555
+          },
+          "troubleshooting": {
+            "score_sum": 1.5,
+            "denominator": 5,
+            "value": 0.3
+          }
+        }
+      },
+      "model_artifact": {
+        "checkpoint_path": "/__modal/volumes/vo-IMJrWpKSVr3jgYRm2ayqhk/hf/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554",
+        "kind": "base"
+      },
+      "attempted": 80,
+      "total_tokens": 12899,
+      "tool_calls": 154,
+      "malformed_calls": 9,
+      "wall_time_s": 615.392514817
+    },
+    {
+      "label": "sft",
+      "seed": 2,
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 2.0,
+          "denominator": 28,
+          "value": 0.07142857142857142
+        },
+        "multi_hop": {
+          "score_sum": 3.3333333333333335,
+          "denominator": 24,
+          "value": 0.1388888888888889
+        },
+        "abstention_accuracy": {
+          "score_sum": 0.0,
+          "denominator": 8,
+          "value": 0.0
+        },
+        "citation_precision": {
+          "score_sum": 0.0,
+          "denominator": 72,
+          "value": 0.0
+        },
+        "troubleshooting": {
+          "score_sum": 2.5,
+          "denominator": 20,
+          "value": 0.125
+        }
+      },
+      "site_metrics": {
+        "adyen": {
+          "exact_parameter": {
+            "score_sum": 2.0,
+            "denominator": 7,
+            "value": 0.2857142857142857
+          },
+          "multi_hop": {
+            "score_sum": 1.0,
+            "denominator": 6,
+            "value": 0.16666666666666666
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 2.0,
+            "denominator": 5,
+            "value": 0.4
+          }
+        },
+        "convex": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 1.5,
+            "denominator": 6,
+            "value": 0.25
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.5,
+            "denominator": 5,
+            "value": 0.1
+          }
+        },
+        "posthog": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 5,
+            "value": 0.0
+          }
+        },
+        "qdrant": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.8333333333333333,
+            "denominator": 6,
+            "value": 0.13888888888888887
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 18,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 5,
+            "value": 0.0
+          }
+        }
+      },
+      "model_artifact": {
+        "checkpoint_path": "/__modal/volumes/vo-IMJrWpKSVr3jgYRm2ayqhk/halo-frugal/sft-qwen3-4b-eight-sites/checkpoint-100",
+        "kind": "adapter",
+        "adapter_sha256": {
+          "adapter_config.json": "80b1a65b08fd621a208d1cea5dfbeec4f4859b6f1a11949029fb9a1b0eedff10",
+          "adapter_model.safetensors": "4f049197fcd5708093bd04e9d9f3f194ea62f0244fc3e5e37653425c457698f7"
+        }
+      },
+      "attempted": 80,
+      "total_tokens": 10143,
+      "tool_calls": 207,
+      "malformed_calls": 0,
+      "wall_time_s": 832.5750404950006
+    }
+  ],
+  "modal_app": "ap-SgFuAqIXrt6MzFuQNiRVpA",
+  "job_description": "Each seed runs the original model and then the selected adapter on the same Modal H100 worker."
+}

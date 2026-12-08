@@ -19,8 +19,7 @@ Halo-Frugal trains a documentation research assistant that searches a saved corp
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+Exact-parameter accuracy rose from 0% to 7.14% on the 28 exact-parameter questions in each of three paired runs. Each model scored the same 80 reserved questions, and each pair used one H100. SFT generated fewer tokens and made fewer malformed calls. Multi-hop fact coverage, supported citations, and troubleshooting fact coverage fell. Total tool calls and episode time rose. Both models scored zero on abstention. The [per-seed report](../project/artifacts/eval/finalization-reserved.json) records all results and denominators.
 
 ## How to reproduce
 
@@ -36,7 +35,7 @@ Nothing yet. `builds_on` is empty.
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+The reserved questions cover Adyen, Convex, PostHog, and Qdrant. Redistribution review of the source corpus and an anonymous rerun from pinned Hub artifacts are pending.
 
 ## Acknowledgment
 

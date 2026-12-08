@@ -36,7 +36,7 @@ The saved primary crawl supplies the eligible sites. The Render and Pytest backu
 - [X] T015 [US3] Write the four qualifying reserved sites under the frozen profile. Record Pydantic's primary-corpus shortfall and keep the Pytest backup outside the release.
 - [X] T016 [US3] Keep the 20 TGI/Ray model-choice rows out of the release splits.
 - [X] T017 [US3] Run the quotation, overlap, and quota gates on the reserved draft. Seal 80 questions across Adyen, Convex, PostHog, and Qdrant.
-- [ ] T018 [US3] Build the public scorer report: exact-parameter, multi-hop, abstention, citation reported separately for base vs trained, no blended headline, denominators shown — `project/scripts/eval_model.py`, `project/scripts/render_eval_report.py`
+- [X] T018 [US3] Report exact-parameter, multi-hop, abstention, and citation scores separately, with denominators and per-seed results in `project/artifacts/eval/finalization-reserved.json`.
 
 ## Phase 6: User Story 4 — Inventory and final gates [US4]
 
@@ -47,7 +47,7 @@ The saved primary crawl supplies the eligible sites. The Render and Pytest backu
 ## Phase 7: Polish — score, select, package
 
 - [X] T022 Score base `Qwen/Qwen3-4B-Instruct-2507` and both adapters on validation seed 0. The agreed answer-quality rule selected the eight-site SFT adapter. The aggregate report records every metric and both candidates in `project/artifacts/eval/finalization-validation.json`.
-- [ ] T023 Run the public comparison (base vs nominated adapter, 3 seeds) on the public score set only; record every point including regressions — `project/artifacts/eval/`
+- [X] T023 Score the 80 reserved questions with the base and nominated SFT adapter at seeds 0, 1, and 2. Both models ran on the same H100 per seed. The report includes every score, cost, and runtime regression.
 - [ ] T024 Align `competition/submission.yaml` `extra.model` and `competition/SUBMISSION.md` Model line to `Qwen/Qwen3-4B-Instruct-2507`; fill title, description, result, finetune.*, run.* — `competition/submission.yaml`, `competition/SUBMISSION.md`
 - [ ] T025 Force-add key eval reports under `artifacts` paths (`git add -f`), scan repo for secrets, attach redacted trajectories — `competition/submission.yaml`
 - [ ] T026 Verify the release bundle and source rights, stage revision-pinned Hub assets, and rehearse a token-free base and adapter rerun in the public Halo image. Publish only with participant authorization.
