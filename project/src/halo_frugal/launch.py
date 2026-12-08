@@ -126,22 +126,24 @@ def grpo_remote(
     output_dir: str,
     rollout_url: str,
     no_white_circle: bool,
+    config_path: str | None = None,
 ) -> list[str]:
     flag = " --no-white-circle" if no_white_circle else ""
+    config = config_path or model.grpo_config
     train = (
-        f"python project/scripts/train_grpo.py {model.grpo_config} "
+        f"python project/scripts/train_grpo.py {config} "
         f"--report_to=none --output_dir={output_dir} "
         f"--rollout_server_url={rollout_url}{flag}"
     )
     return _bash(f"cd /workspace && export PYTHONPATH={PYTHONPATH} && {train}")
 
 
-def vllm_argv(model: ModelRecipe) -> list[str]:
+def vllm_argv(model: ModelRecipe, *, served_model: str | None = None) -> list[str]:
     """vllm serve flags from the Halo 1.3.0 rollout page. Dense models omit routed experts."""
     return [
         "vllm",
         "serve",
-        model.weights,
+        served_model or model.weights,
         "--port",
         "8000",
         "--dtype",
@@ -167,6 +169,10 @@ def hf_jobs(
     gpu: str,
     bucket: str,
     no_white_circle: bool = False,
+    config_path: str | None = None,
+    vllm_model: str | None = None,
+    output_dir: str | None = None,
+    network_group: str = NETWORK_GROUP,
 ) -> list[list[str]]:
     """`hf jobs run` argv lists. `full` waits for SFT, then starts vLLM and the trainer."""
     if stage not in {"smoke", "sft", "grpo", "full"}:
@@ -175,7 +181,15 @@ def hf_jobs(
     jobs: list[list[str]] = []
     for name in stages:
         if name == "grpo":
-            jobs.append(_hf_vllm_job(model, gpu=gpu))
+            jobs.append(
+                _hf_vllm_job(
+                    model,
+                    gpu=gpu,
+                    bucket=bucket if (vllm_model or "").startswith("/outputs/") else "",
+                    served_model=vllm_model,
+                    network_group=network_group,
+                )
+            )
             jobs.append(
                 _hf_trainer_job(
                     model,
@@ -184,6 +198,9 @@ def hf_jobs(
                     stage="grpo",
                     no_white_circle=no_white_circle,
                     detach=True,
+                    config_path=config_path,
+                    output_dir=output_dir,
+                    network_group=network_group,
                 )
             )
         else:
@@ -246,6 +263,9 @@ def _hf_trainer_job(
     stage: str,
     no_white_circle: bool,
     detach: bool,
+    config_path: str | None = None,
+    output_dir: str | None = None,
+    network_group: str = NETWORK_GROUP,
 ) -> list[str]:
     image = trainer_image(gpu)
     flavor = hf_flavor(gpu, 1)
@@ -253,20 +273,21 @@ def _hf_trainer_job(
     if stage == "grpo" and not no_white_circle:
         secrets.extend(["WHITECIRCLE_API_KEY", "WHITECIRCLE_ENVIRONMENT_ID"])
     if stage == "smoke":
-        remote = sft_remote(model, smoke=True, output_dir=f"/outputs/smoke-{model.key}")
+        remote = sft_remote(model, smoke=True, output_dir=output_dir or f"/outputs/smoke-{model.key}")
         group: list[str] = []
     elif stage == "sft":
-        remote = sft_remote(model, smoke=False, output_dir=f"/outputs/sft-{model.key}")
+        remote = sft_remote(model, smoke=False, output_dir=output_dir or f"/outputs/sft-{model.key}")
         group = []
     else:
         url = "http://${HF_NETWORK_GROUP_PREFIX}vllm:8000"
         remote = grpo_remote(
             model,
-            output_dir=f"/outputs/grpo-{model.key}-3",
+            output_dir=output_dir or f"/outputs/grpo-{model.key}-3",
             rollout_url=url,
             no_white_circle=no_white_circle,
+            config_path=config_path,
         )
-        group = ["--network-group", NETWORK_GROUP]
+        group = ["--network-group", network_group]
     command = _hf_prefix(
         f"halo-frugal-{stage}-{model.key}",
         flavor,
@@ -279,7 +300,14 @@ def _hf_trainer_job(
     return command
 
 
-def _hf_vllm_job(model: ModelRecipe, *, gpu: str) -> list[str]:
+def _hf_vllm_job(
+    model: ModelRecipe,
+    *,
+    gpu: str,
+    bucket: str = "",
+    served_model: str | None = None,
+    network_group: str = NETWORK_GROUP,
+) -> list[str]:
     flavor = hf_flavor(gpu, 1)
     command = [
         "hf",
@@ -293,17 +321,17 @@ def _hf_vllm_job(model: ModelRecipe, *, gpu: str) -> list[str]:
         "--timeout",
         "4h",
         "--network-group",
-        NETWORK_GROUP,
+        network_group,
         "--network-alias",
         "vllm",
         "-e",
         "VLLM_SERVER_DEV_MODE=1",
         "--secrets",
         "HF_TOKEN",
-        VLLM_IMAGE,
-        "--",
-        *vllm_argv(model),
     ]
+    if bucket:
+        command.extend(["-v", f"hf://buckets/{bucket}:/outputs"])
+    command.extend([VLLM_IMAGE, "--", *vllm_argv(model, served_model=served_model)])
     return command
 
 
@@ -353,6 +381,10 @@ def main_hf(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default="qwen3-4b")
     parser.add_argument("--gpu", default="H200")
     parser.add_argument("--bucket", default=os.environ.get("HF_BUCKET", ""))
+    parser.add_argument("--config", default=None, help="optional GRPO YAML config path")
+    parser.add_argument("--vllm-model", default=None, help="optional model path/ID for vLLM")
+    parser.add_argument("--output-dir", default=None, help="optional /outputs/... directory")
+    parser.add_argument("--network-group", default=NETWORK_GROUP)
     parser.add_argument("--no-white-circle", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
@@ -372,6 +404,10 @@ def main_hf(argv: list[str] | None = None) -> int:
         gpu=args.gpu,
         bucket=args.bucket,
         no_white_circle=args.no_white_circle,
+        config_path=args.config,
+        vllm_model=args.vllm_model,
+        output_dir=args.output_dir,
+        network_group=args.network_group,
     )
     for command in jobs:
         print(shlex.join(command), flush=True)

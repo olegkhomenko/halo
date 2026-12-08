@@ -160,6 +160,39 @@ class RewardTests(unittest.TestCase):
         record = _answerable(answer="thirty seconds", required_facts=["30 seconds", "public API"])
         self.assertEqual(correctness_score(record, "30 seconds"), 0.5)
 
+    def test_sources_line_does_not_break_exact_match_and_observed_citations_score_precision(self) -> None:
+        obs = [{"url": URL, "start": 0, "end": len(PAGE), "length": len(PAGE), "text": PAGE}]
+        answer = f"30 seconds\nSources: {URL}"
+        self.assertEqual(correctness_score(_answerable(), answer), 1.0)
+        self.assertEqual(citation_score(_answerable(), answer, [URL], PAGES, observations=obs), 1.0)
+        self.assertEqual(citation_score(_answerable(), "30 seconds", [URL], PAGES, observations=obs), 0.0)
+        mixed = f"30 seconds\nSources: {URL} https://docs.example.com/other"
+        self.assertEqual(citation_score(_answerable(), mixed, [URL], PAGES, observations=obs), 0.5)
+        # Abstention with a stray Sources: line loses its citation credit when observations are tracked.
+        abst_with_src = f"The supplied documentation does not contain that information.\nSources: {URL}"
+        self.assertEqual(citation_score(_abstention(), abst_with_src, [URL], PAGES, observations=obs), 0.0)
+        clean_abst = "The supplied documentation does not contain that information."
+        self.assertEqual(citation_score(_abstention(), clean_abst, [URL], PAGES, observations=obs), 1.0)
+
+    def test_full_view_events_strips_tool_call_xml_for_white_circle(self) -> None:
+        transport = FakeTransport()
+        messages = [
+            {"role": "user", "content": "What is the timeout?"},
+            {
+                "role": "assistant",
+                "content": f'<tool_call>\n{{"tool": "open_page", "arguments": {{"url": "{URL}"}}}}\n</tool_call>',
+            },
+            {"role": "tool", "name": "open_page", "tool_call_id": "c1", "content": PAGE},
+            {"role": "assistant", "content": f"30 seconds\nSources: {URL}"},
+        ]
+        check_white_circle(messages, transport=transport, api_key="secret-key", environment_id="env_test")
+        events = transport.calls[0][2]["events"]
+        asst_msgs = [e for e in events if e["type"] == "message" and e["role"] == "assistant"]
+        self.assertEqual(len(asst_msgs), 1)
+        self.assertNotIn("<tool_call>", asst_msgs[0]["content"])
+        tool_events = [e for e in events if e["type"] == "tool" and "arguments" in e]
+        self.assertEqual(tool_events[0]["name"], "open_page")
+
     def test_clean_abstention_and_fabricated_quote(self) -> None:
         record = _abstention()
         answer = "The documentation does not contain the fact."

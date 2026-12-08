@@ -15,6 +15,12 @@ TOOL_NAMES = ("search_docs", "open_page")
 MAX_ROUNDS = 4
 PASSAGE_CHARS = 2000
 MAX_SEARCH_HITS = 5
+SYSTEM_PROMPT = (
+    "Look up the documentation with search_docs and open_page, then answer. "
+    "A tool call is JSON with tool and arguments. You have four turns including your final answer. "
+    "open_page returns a passage relevant to the question, or a passage at a requested character offset. "
+    "Give a concise answer and list the URLs supporting it on a separate line beginning with Sources:."
+)
 Clock = Callable[[], float]
 
 
@@ -136,15 +142,7 @@ def run_episode(
     now = clock or time.perf_counter
     started = now()
     messages: list[dict[str, str]] = [
-        {
-            "role": "system",
-            "content": (
-                "Look up the documentation with search_docs and open_page, then answer. "
-                "A tool call is JSON with tool and arguments. You have four turns including your final answer. "
-                "open_page returns a passage relevant to the question, or a passage at a requested character offset. "
-                "Give a concise answer and list the URLs supporting it on a separate line beginning with Sources:."
-            ),
-        },
+        {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": question},
     ]
     total_tokens = 0

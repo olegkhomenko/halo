@@ -1,0 +1,84 @@
+# Aligned Environmental GRPO v2 warm-started from merged Evidence SFT v2 (step 50).
+# Uses the evaluator-aligned docs_index environment (Sources:, page_passage, offset)
+# with White Circle full-trajectory checks and KL regularization (beta=0.02) back to SFT-v2.
+# Server, on a separate GPU in the same HF Jobs network group:
+#   vllm serve /outputs/sft-v2-step50-merged --port 8000 --dtype auto \
+#     --weight-transfer-config '{"backend":"nccl"}' \
+#     --return-tokens-as-token-ids --logprobs-mode processed_logprobs \
+#     --enable-prefix-caching --enable-auto-tool-choice --tool-call-parser hermes \
+#     --moe-backend triton
+# Launch: PYTHONPATH=project/src python project/scripts/train_grpo.py project/configs/grpo-qwen3-4b-v2.yaml --report_to=none
+
+model_name_or_path: /outputs/sft-v2-step50-merged
+attn_implementation: flash_attention_2
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+
+environment_type: docs_index
+max_turns: 4
+rewards:
+- source: environment
+environment_kwargs:
+  index_dir: project/artifacts/index/train
+  index_mode: bm25
+  white_circle: true
+  white_circle_region: us
+
+rollout_backend: vllm
+rollout_server_url: "http://127.0.0.1:8000"
+rollout_group_port: 51216
+rollout_connection_timeout: 600.0
+rollout_temperature: 0.7
+rollout_max_tokens: 512
+rollout_actor_budget: 8
+
+dataset: project/artifacts/dataset/train.jsonl
+prompt_field: question
+answer_field: answer
+context_fields:
+- question
+- answer
+- required_facts
+- gold_quotes
+- gold_urls
+- is_answerable
+- question_type
+test_size: 0.01
+
+num_generations: 8
+num_generations_eval: 4
+beta: 0.02
+num_iterations: 1
+epsilon: 0.2
+scale_rewards: batch
+
+per_device_train_batch_size: 8
+per_device_eval_batch_size: 4
+gradient_accumulation_steps: 2
+max_steps: 60
+learning_rate: 1.0e-05
+lr_scheduler_type: cosine
+warmup_steps: 5
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+output_dir: /outputs/grpo-qwen3-4b-v2
+eval_strategy: "no"
+save_strategy: steps
+save_steps: 20
+save_only_model: true
+save_total_limit: 4
+logging_steps: 1
+logging_first_step: true
+report_to: "none"
+dataloader_num_workers: 0

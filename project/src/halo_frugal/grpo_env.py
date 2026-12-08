@@ -12,16 +12,20 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from halo_frugal.eval_agent import ToolCall, normalize_call, parse_tool_text
+from halo_frugal.checkpoint_completer import parse_generation
+from halo_frugal.eval_agent import (
+    PASSAGE_CHARS,
+    SYSTEM_PROMPT,
+    ToolCall,
+    normalize_call,
+    page_passage,
+    parse_tool_text,
+)
 from halo_frugal.index_store import PageNotFoundError, open_page, search_docs
 
-SYSTEM_PROMPT = (
-    "Look up the documentation with search_docs and open_page, then answer. "
-    "A tool call is JSON with tool and arguments."
-)
 ENVIRONMENT_NAME = "docs_index"
 DEFAULT_MAX_TURNS = 4
-DEFAULT_OBSERVATION_CHARS = 2000
+DEFAULT_OBSERVATION_CHARS = 4096
 
 _HALO_CLASS: type | None = None
 
@@ -36,6 +40,7 @@ class EpisodeState:
     tool_calls: int = 0
     total_tokens: int = 0
     opened_urls: list[str] = field(default_factory=list)
+    observations: list[dict[str, Any]] = field(default_factory=list)
     malformed_calls: int = 0
     answer: str = ""
     done: bool = False
@@ -46,6 +51,7 @@ class EpisodeState:
         return {
             "answer": self.answer,
             "cited_urls": list(self.opened_urls),
+            "observations": list(self.observations),
             "total_tokens": self.total_tokens,
             "tool_calls": self.tool_calls,
             "malformed_calls": self.malformed_calls,
@@ -59,7 +65,7 @@ def pages_by_url(index_dir: Path) -> dict[str, str]:
 
 
 def coerce_calls(content: str, tool_calls: list[Any] | None) -> list[ToolCall]:
-    """Native tool-call objects, or one JSON object in the assistant text."""
+    """Native tool-call objects, `<tool_call>` blocks, or one JSON object in assistant text."""
     if tool_calls:
         calls: list[ToolCall] = []
         for raw in tool_calls:
@@ -79,25 +85,36 @@ def coerce_calls(content: str, tool_calls: list[Any] | None) -> list[ToolCall]:
                     arguments = None
             calls.append(normalize_call(name, arguments, json.dumps(raw)))
         return calls
-    parsed = parse_tool_text(content)
-    if parsed is None:
-        return []
-    return [parsed]
+    _visible, parsed = parse_generation(content)
+    if parsed:
+        return parsed
+    fallback = parse_tool_text(content)
+    return [fallback] if fallback is not None else []
 
 
-def observation_for(index_dir: Path, call: ToolCall, *, limit: int, mode: str) -> tuple[str, str | None]:
-    """Run one parsed call. The second item is the url opened, when one was."""
+def observation_for(
+    index_dir: Path,
+    call: ToolCall,
+    *,
+    limit: int,
+    mode: str,
+    question: str = "",
+) -> tuple[str, str | None, dict[str, Any] | None]:
+    """Run one parsed call. Returns `(tool_text, opened_url, passage_observation)`."""
+    del limit
     if not call.parsed:
-        return "malformed tool call", None
+        return "malformed tool call", None, None
     if call.name == "search_docs":
         hits = search_docs(index_dir, call.arguments["query"], k=int(call.arguments.get("k") or 5), mode=mode)
-        return json.dumps(hits), None
+        return json.dumps(hits), None, None
     url = call.arguments["url"]
     try:
         text = open_page(index_dir, url)
     except PageNotFoundError as exc:
-        return str(exc), None
-    return text[:limit], url
+        return str(exc), None, None
+    offset = call.arguments.get("offset")
+    passage = page_passage(url, text, question, offset if isinstance(offset, int) else None)
+    return json.dumps(passage, ensure_ascii=False), url, passage
 
 
 class DocsToolEnvironment:
@@ -164,14 +181,17 @@ class DocsToolEnvironment:
                     }
                 )
                 continue
-            text, opened = observation_for(
+            text, opened, passage = observation_for(
                 self.index_dir,
                 call,
                 limit=self.observation_chars,
                 mode=self.index_mode,
+                question=state.question,
             )
             if opened and opened not in state.opened_urls:
                 state.opened_urls.append(opened)
+            if passage is not None:
+                state.observations.append(passage)
             state.messages.append(
                 {
                     "role": "tool",
@@ -234,6 +254,28 @@ def ensure_halo_environment() -> type:
             raise ToolArgumentError("search_docs: k must be >= 1")
         return int(value)
 
+    def _parse_offset(value: object) -> int | None:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int):
+            if isinstance(value, str) and value.strip().isdigit():
+                value = int(value.strip())
+            else:
+                raise ToolArgumentError("open_page: offset must be a non-negative integer")
+        if int(value) < 0:
+            raise ToolArgumentError("open_page: offset must be >= 0")
+        return int(value)
+
+    def _question_from_prompt(prompt: str | list[dict[str, str]], context: dict[str, Any] | None) -> str:
+        if context and isinstance(context.get("question"), str) and context["question"].strip():
+            return context["question"]
+        if isinstance(prompt, str):
+            return prompt
+        for message in reversed(prompt):
+            if message.get("role") == "user":
+                return str(message.get("content") or "")
+        return ""
+
     class DocsIndexEnvironment(NativeToolUseEnvironment):
         """Native tool-use over the local index. Registered as docs_index."""
 
@@ -276,8 +318,16 @@ def ensure_halo_environment() -> type:
             registry.register(
                 NativeTool(
                     name="open_page",
-                    description="Open one documentation page by the url returned from search_docs.",
-                    parameters=[ToolParameter(name="url", type="string", description="Page url")],
+                    description="Read a passage of a saved page. Omit offset for the passage closest to the question.",
+                    parameters=[
+                        ToolParameter(name="url", type="string", description="Page url"),
+                        ToolParameter(
+                            name="offset",
+                            type="integer",
+                            description="Optional character offset to read from",
+                            required=False,
+                        ),
+                    ],
                     handler=self._open_page,
                 )
             )
@@ -291,7 +341,9 @@ def ensure_halo_environment() -> type:
                 system_prompt=self.system_prompt,
                 extra_info={
                     **initial_tool_counters(self.tool_budgets),
+                    "question": _question_from_prompt(prompt, context),
                     "opened_urls": [],
+                    "observations": [],
                     "malformed_calls": 0,
                     "total_tokens": 0,
                 },
@@ -300,28 +352,37 @@ def ensure_halo_environment() -> type:
         def _search_docs(self, query: str, k: int = 5) -> str:
             if not isinstance(query, str) or not query.strip():
                 raise ToolArgumentError("search_docs: missing a required argument: 'query'")
-            text, _opened = observation_for(
+            text, _opened, _passage = observation_for(
                 self.index_dir,
                 ToolCall(name="search_docs", arguments={"query": query, "k": _parse_k(k)}, parsed=True, raw=""),
-                limit=self.max_observation_chars,
+                limit=PASSAGE_CHARS,
                 mode=self.index_mode,
             )
             return text
 
-        def _open_page(self, url: str) -> str:
+        def _open_page(self, url: str, offset: int | None = None) -> str:
             if not isinstance(url, str) or not url.strip():
                 raise ToolArgumentError("open_page: missing a required argument: 'url'")
-            text, opened = observation_for(
-                self.index_dir,
-                ToolCall(name="open_page", arguments={"url": url}, parsed=True, raw=""),
-                limit=self.max_observation_chars,
-                mode=self.index_mode,
-            )
+            parsed_offset = _parse_offset(offset)
+            args: dict[str, Any] = {"url": url}
+            if parsed_offset is not None:
+                args["offset"] = parsed_offset
             trajectory = type(self).active_trajectory()
-            if opened and trajectory is not None:
-                urls = trajectory.info.setdefault("opened_urls", [])
-                if opened not in urls:
-                    urls.append(opened)
+            question = str(trajectory.info.get("question") or "") if trajectory is not None else ""
+            text, opened, passage = observation_for(
+                self.index_dir,
+                ToolCall(name="open_page", arguments=args, parsed=True, raw=""),
+                limit=PASSAGE_CHARS,
+                mode=self.index_mode,
+                question=question,
+            )
+            if trajectory is not None:
+                if opened:
+                    urls = trajectory.info.setdefault("opened_urls", [])
+                    if opened not in urls:
+                        urls.append(opened)
+                if passage is not None:
+                    trajectory.info.setdefault("observations", []).append(passage)
             return text
 
         def _account_tool_result(self, result, trajectory) -> float:
@@ -335,9 +396,9 @@ def ensure_halo_environment() -> type:
             if token_ids:
                 trajectory.info["total_tokens"] = int(trajectory.info.get("total_tokens") or 0) + len(token_ids)
             if not ctx.get("tool_calls") and ctx.get("finish_reason") not in ENGINE_CUT_FINISH_REASONS:
-                parsed = parse_tool_text(action)
-                if parsed is not None:
-                    ctx["tool_calls"] = _wire_calls([parsed])
+                parsed_calls = coerce_calls(action, None)
+                if parsed_calls:
+                    ctx["tool_calls"] = _wire_calls(parsed_calls)
             return super()._step_single(trajectory, action, ctx)
 
         def _grade_episode(self, trajectory, context: dict[str, Any] | None = None) -> EpisodeGrade:
@@ -351,6 +412,7 @@ def ensure_halo_environment() -> type:
                     tool_calls=int(trajectory.info.get(TOTAL_TOOL_CALLS_KEY) or 0),
                     total_tokens=int(trajectory.info.get("total_tokens") or 0),
                     opened_urls=list(trajectory.info.get("opened_urls") or []),
+                    observations=list(trajectory.info.get("observations") or []),
                     malformed_calls=int(trajectory.info.get("malformed_calls") or 0),
                     pages_by_url=self._pages,
                     messages=messages,
@@ -362,6 +424,12 @@ def ensure_halo_environment() -> type:
                 trajectory.info[EPISODE_INVALID_KEY] = True
                 trajectory.info[EPISODE_INVALID_REASON_KEY] = str(exc)
                 return EpisodeGrade(0.0)
+            trajectory.info["reward_breakdown"] = {
+                "correctness": breakdown.correctness,
+                "citation": breakdown.citation,
+                "frugality": breakdown.frugality,
+                "wc_flagged": float(bool(breakdown.flags)),
+            }
             return EpisodeGrade(breakdown.reward)
 
         def rollout_metrics(self, trajectory) -> dict[str, float]:
@@ -369,6 +437,12 @@ def ensure_halo_environment() -> type:
             metrics["episode/opened_urls"] = float(len(trajectory.info.get("opened_urls") or []))
             metrics["episode/malformed_calls"] = float(trajectory.info.get("malformed_calls") or 0)
             metrics["episode/total_tokens"] = float(trajectory.info.get("total_tokens") or 0)
+            rb = trajectory.info.get("reward_breakdown")
+            if isinstance(rb, dict):
+                metrics["episode/correctness"] = float(rb["correctness"])
+                metrics["episode/citation"] = float(rb["citation"])
+                metrics["episode/frugality"] = float(rb["frugality"])
+                metrics["episode/wc_flagged"] = float(rb["wc_flagged"])
             return metrics
 
     DocsIndexEnvironment.__name__ = "DocsIndexEnvironment"

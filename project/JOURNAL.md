@@ -200,3 +200,12 @@ Key takeaways:
 - `checkpoint-50` (~2.7 epochs) is the best overall checkpoint (**4.9x base Sel3**, **4.3x base All-5**, beating Run 1 on every single metric with 0 malformed calls and 60/83 observed gold quotes).
 - Step 100 confirms late-stage overfitting: `offset` calls jump 35 -> 66 and `turn_limit` doubles 5 -> 12, dropping Sel3 from 0.3138 to 0.2714.
 - All 5 remaining `turn_limit` failures at step 50 come from scrolling a second time on turn 4 instead of answering/abstaining, and total tool calls (262) are still above base (166). Next high-leverage step: aligned Halo Environmental GRPO + White Circle starting from `checkpoint-50` to cut redundant calls/tokens, eliminate turn-4 over-scrolling, and push quality higher.
+
+## 2026-12-09 GRPO environment alignment and warm-start setup
+
+Audited why the 2026-12-07 GRPO run failed (0.0576 vs 0.0638 base; 38/50 steps degenerate, 35/50 steps with invalid episodes):
+1. It started from raw base `Qwen/Qwen3-4B-Instruct-2507` rather than an evidence-grounded SFT policy.
+2. Train/eval mismatch in `grpo_env.py` and `rewards.py`: `SYSTEM_PROMPT` omitted `Sources:` and `offset`, `open_page` returned raw `text[:2000]` instead of `page_passage(...)` JSON, `max_observation_chars=2000` truncated JSON passages, `parse_tool_text` did not parse `<tool_call>` blocks if vLLM `hermes` left `{"tool": ...}` in content, `correctness_score` did not strip `Sources:` before exact match, and `citation_score` ignored explicit `Sources:` URLs and observed passages.
+3. White Circle `UrllibTransport` had no retry on transient HTTP 429/5xx errors, and `grpo-qwen3-4b.yaml` ran only 1 prompt/step at `lr=1e-6` with `beta=0.0`.
+
+Aligned `grpo_env.py`, `rewards.py`, `eval_agent.py`, and `launch.py` (all 105 unit tests passing; live White Circle API verified: flags ungrounded answers and passes grounded `open_page` + `Sources:` trajectories). Added `project/configs/grpo-qwen3-4b-v2.yaml` (warm-started from merged Evidence SFT v2 step 50, `beta=0.02` KL anchor, `num_generations=8`, `lr=1e-5` cosine, 60 steps, White Circle on) and `project/scripts/merge_adapter_modal.py`.

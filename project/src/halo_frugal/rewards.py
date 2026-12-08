@@ -10,15 +10,16 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
+from halo_frugal.checkpoint_completer import parse_generation
 from halo_frugal.envfile import load_dotenv
-from halo_frugal.eval_agent import parse_tool_text
-from halo_frugal.eval_score import abstention_hit, citation_hit, normalize_answer
+from halo_frugal.eval_score import abstention_hit, answer_parts, citation_hit, normalize_answer
 
 TOOL_CALL_BUDGET = 2
 OUTPUT_TOKEN_BUDGET = 256
@@ -68,34 +69,44 @@ class RewardBreakdown:
 class UrllibTransport:
     """The real White Circle HTTP call. Tests pass a fake transport instead."""
 
-    def __init__(self, timeout: float = 30.0) -> None:
+    def __init__(self, timeout: float = 30.0, max_attempts: int = 3) -> None:
         self.timeout = timeout
+        self.max_attempts = max(1, int(max_attempts))
 
     def post_json(self, url: str, headers: dict[str, str], payload: dict[str, Any]) -> dict[str, Any]:
         import urllib.error  # noqa: PLC0415
         import urllib.request  # noqa: PLC0415
 
-        request = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={**headers, "content-type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                raw = response.read().decode("utf-8")
-                status = getattr(response, "status", 200)
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:200]
-            raise WhiteCircleError(f"POST /api/events answered {exc.code}: {detail}") from None
-        except urllib.error.URLError as exc:
-            raise WhiteCircleError(f"POST /api/events failed before a verdict: {exc.reason}") from None
-        if status != 200:
-            raise WhiteCircleError(f"POST /api/events answered {status}")
-        parsed = json.loads(raw)
-        if not isinstance(parsed, dict):
-            raise WhiteCircleError("POST /api/events returned a non-object")
-        return parsed
+        body = json.dumps(payload).encode("utf-8")
+        req_headers = {**headers, "content-type": "application/json"}
+        last_error: WhiteCircleError | None = None
+        for attempt in range(self.max_attempts):
+            request = urllib.request.Request(url, data=body, headers=req_headers, method="POST")
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                    raw = response.read().decode("utf-8")
+                    status = getattr(response, "status", 200)
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", errors="replace")[:200]
+                last_error = WhiteCircleError(f"POST /api/events answered {exc.code}: {detail}")
+                if exc.code in {429, 500, 502, 503, 504} and attempt + 1 < self.max_attempts:
+                    time.sleep(0.5 * (2**attempt))
+                    continue
+                raise last_error from None
+            except urllib.error.URLError as exc:
+                last_error = WhiteCircleError(f"POST /api/events failed before a verdict: {exc.reason}")
+                if attempt + 1 < self.max_attempts:
+                    time.sleep(0.5 * (2**attempt))
+                    continue
+                raise last_error from None
+            if status != 200:
+                raise WhiteCircleError(f"POST /api/events answered {status}")
+            parsed = json.loads(raw)
+            if not isinstance(parsed, dict):
+                raise WhiteCircleError("POST /api/events returned a non-object")
+            return parsed
+        assert last_error is not None
+        raise last_error
 
 
 def white_circle_enabled(requested: bool | None) -> bool:
@@ -108,11 +119,12 @@ def white_circle_enabled(requested: bool | None) -> bool:
 
 def correctness_score(record: dict[str, Any], answer: str) -> float:
     """Exact or normalized match, required-fact coverage, or a clean abstention."""
+    value, _cited = answer_parts(answer)
     if not record["is_answerable"]:
-        return 1.0 if abstention_hit(record, answer) else 0.0
-    exact = 1.0 if normalize_answer(answer) == normalize_answer(str(record.get("answer") or "")) else 0.0
+        return 1.0 if abstention_hit(record, value) else 0.0
+    exact = 1.0 if normalize_answer(value) == normalize_answer(str(record.get("answer") or "")) else 0.0
     facts = record.get("required_facts") or []
-    coverage = (sum(1 for fact in facts if fact and fact in answer) / len(facts)) if facts else 0.0
+    coverage = (sum(1 for fact in facts if fact and fact in value) / len(facts)) if facts else 0.0
     return max(exact, coverage)
 
 
@@ -121,13 +133,35 @@ def citation_score(
     answer: str,
     opened_urls: list[str],
     pages_by_url: dict[str, str],
+    *,
+    observations: list[dict[str, Any]] | None = None,
 ) -> float:
     """Gold quotes must be verbatim on the page, and that page must have been opened."""
+    _value, cited_urls = answer_parts(answer)
     if not record["is_answerable"]:
-        return 0.0 if fabricated_quotes(answer, opened_urls, pages_by_url) else 1.0
+        if fabricated_quotes(answer, opened_urls, pages_by_url):
+            return 0.0
+        if observations is not None and cited_urls:
+            return 0.0
+        return 1.0
     quotes = record.get("gold_quotes") or []
     if not quotes:
         return 0.0
+    if observations is not None:
+        if not cited_urls:
+            return 0.0
+        supported = []
+        for citation in cited_urls:
+            matching = [entry["quote"] for entry in quotes if entry["url"] == citation]
+            page = pages_by_url.get(citation, "")
+            for item in observations:
+                if item.get("url") != citation:
+                    continue
+                view = page[int(item["start"]):int(item["end"])]
+                if view == item.get("text") and any(quote in view for quote in matching):
+                    supported.append(citation)
+                    break
+        return len(supported) / len(cited_urls)
     opened = list(opened_urls)
     hits = 0
     for entry in quotes:
@@ -201,17 +235,20 @@ def full_view_events(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not isinstance(text, str):
             text = json.dumps(text)
         calls = list(message.get("tool_calls") or [])
-        if role == "assistant" and not calls:
-            parsed = parse_tool_text(text)
-            if parsed is not None:
+        if role == "assistant":
+            cleaned, parsed_calls = parse_generation(text)
+            if not calls and parsed_calls:
                 calls = [
                     {
-                        "id": "call_text",
+                        "id": f"call_text_{idx}",
                         "type": "function",
-                        "function": {"name": parsed.name, "arguments": json.dumps(parsed.arguments)},
+                        "function": {"name": item.name, "arguments": json.dumps(item.arguments)},
                     }
+                    for idx, item in enumerate(parsed_calls)
                 ]
-                text = ""
+                text = cleaned
+            elif calls and parsed_calls:
+                text = cleaned
         policy = role == "assistant"
         if role == "tool":
             add(
@@ -358,6 +395,7 @@ def score_episode(
     total_tokens: int,
     opened_urls: list[str],
     pages_by_url: dict[str, str],
+    observations: list[dict[str, Any]] | None = None,
     malformed_calls: int = 0,
     messages: list[dict[str, Any]] | None = None,
     white_circle: bool | None = None,
@@ -369,7 +407,7 @@ def score_episode(
     """Core reward, then the White Circle penalty when the check is on."""
     _require_record(record)
     correctness = correctness_score(record, answer)
-    citation = citation_score(record, answer, opened_urls, pages_by_url)
+    citation = citation_score(record, answer, opened_urls, pages_by_url, observations=observations)
     frugality = frugality_score(correctness, tool_calls, total_tokens)
     core = _clamp(
         CORRECTNESS_WEIGHT * correctness + CITATION_WEIGHT * citation + FRUGALITY_WEIGHT * frugality

@@ -119,6 +119,25 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(state.answer, "30 seconds")
         self.assertEqual(state.tool_calls, 0)
 
+    def test_system_prompt_matches_eval_and_parses_parallel_tool_blocks_with_offset(self) -> None:
+        from halo_frugal.eval_agent import SYSTEM_PROMPT as EVAL_SYSTEM_PROMPT
+
+        state = self.env.reset("What is the documented default request timeout?")
+        self.assertEqual(state.messages[0]["content"], EVAL_SYSTEM_PROMPT)
+        parallel = (
+            '<tool_call>\n{"tool": "search_docs", "arguments": {"query": "timeout", "k": 1}}\n</tool_call>\n'
+            f'<tool_call>\n{{"tool": "open_page", "arguments": {{"url": "{URL}", "offset": 0}}}}\n</tool_call>'
+        )
+        state = self.env.step(state, parallel, tokens=12)
+        self.assertFalse(state.done)
+        self.assertEqual(state.tool_calls, 2)
+        self.assertEqual(state.malformed_calls, 0)
+        self.assertEqual(state.opened_urls, [URL])
+        self.assertEqual(len(state.observations), 1)
+        self.assertEqual(state.observations[0]["url"], URL)
+        self.assertEqual(state.observations[0]["start"], 0)
+        self.assertIn(QUOTE, state.observations[0]["text"])
+
     def test_tool_turn_at_max_turns_truncates_with_empty_answer(self) -> None:
         env = DocsToolEnvironment(self.index, max_turns=1)
         state = env.reset("What is the documented default request timeout?")
