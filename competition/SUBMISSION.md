@@ -15,7 +15,7 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-Halo-Frugal trains a documentation research assistant that searches a saved corpus and cites the passages it uses. The dataset separates training, validation, and public-score sites. The evaluation reports answer quality, supported citations, and tool and token costs. Existing Halo LoRA runs supply the candidates for validation.
+Halo-Frugal trains a documentation research assistant that searches a saved corpus and is asked to cite the passages it uses. The dataset separates training, validation, and public-score sites. The evaluation reports answer quality, supported citations, and tool and token costs. The validation comparison selected the eight-site Halo SFT adapter for the reserved evaluation.
 
 ## Result
 

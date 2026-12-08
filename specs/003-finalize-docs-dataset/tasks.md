@@ -46,7 +46,7 @@ The saved primary crawl supplies the eligible sites. The Render and Pytest backu
 
 ## Phase 7: Polish — score, select, package
 
-- [ ] T022 Score base `Qwen/Qwen3-4B-Instruct-2507` (pin `cdbee75f17c01a7cc42f958dc650907174af0554`) vs candidate adapters on the validation set, seed 0; nominate adapter by mean of exact/multi-hop/abstention, tie-break on citation then tokens, prefer eight-site SFT on full tie — `project/scripts/eval_model.py`
+- [X] T022 Score base `Qwen/Qwen3-4B-Instruct-2507` and both adapters on validation seed 0. The agreed answer-quality rule selected the eight-site SFT adapter. The aggregate report records every metric and both candidates in `project/artifacts/eval/finalization-validation.json`.
 - [ ] T023 Run the public comparison (base vs nominated adapter, 3 seeds) on the public score set only; record every point including regressions — `project/artifacts/eval/`
 - [ ] T024 Align `competition/submission.yaml` `extra.model` and `competition/SUBMISSION.md` Model line to `Qwen/Qwen3-4B-Instruct-2507`; fill title, description, result, finetune.*, run.* — `competition/submission.yaml`, `competition/SUBMISSION.md`
 - [ ] T025 Force-add key eval reports under `artifacts` paths (`git add -f`), scan repo for secrets, attach redacted trajectories — `competition/submission.yaml`
