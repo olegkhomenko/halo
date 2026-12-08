@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "project" / "src"))
@@ -39,6 +40,18 @@ def verify_tokenization(rows: list[dict], recipe: dict, tokenizer) -> int:
     return max(lengths)
 
 
+def run_training(destination: Path, config_text: str) -> Path:
+    """Keep Halo's output directory empty at startup and preserve the effective recipe after training."""
+    destination.mkdir(parents=True, exist_ok=False)
+    with TemporaryDirectory() as scratch:
+        config = Path(scratch) / "recipe.yaml"
+        config.write_text(config_text, encoding="utf-8")
+        subprocess.run([sys.executable, "scripts/training/sft.py", str(config)], cwd="/workspace", check=True)
+    saved_config = destination / "recipe.yaml"
+    saved_config.write_text(config_text, encoding="utf-8")
+    return saved_config
+
+
 def train(run_id: str, input_digest: str, volume) -> dict:
     """Verify the staged inputs and return the checkpoint identity after committing the volume."""
     import torch  # noqa: PLC0415
@@ -59,17 +72,20 @@ def train(run_id: str, input_digest: str, volume) -> dict:
     recipe.update(model_name_or_path=BASE_MODEL["id"], model_revision=BASE_MODEL["revision"],
                   dataset=str(TRAIN_ROWS), output_dir=str(destination), seed=42, report_to="none", push_to_hub=False)
     gpu = torch.cuda.get_device_name()
-    free_gpu, _ = torch.cuda.mem_get_info()
-    if "H100" not in gpu or free_gpu < 60 * 1024**3 or shutil.disk_usage(CACHE).free < 2 * 1024**3:
-        raise RuntimeError("training needs a free H100 and space on the checkpoint volume")
+    free_gpu, total_gpu = torch.cuda.mem_get_info()
+    disk = shutil.disk_usage(CACHE)
+    gib = 1024**3
+    print(f"{gpu}, {free_gpu / gib:.1f}/{total_gpu / gib:.1f} GiB GPU memory free, "
+          f"{disk.free / gib:.1f} GiB free on the checkpoint volume.", flush=True)
+    if "H100" not in gpu or free_gpu < 32 * gib:
+        raise RuntimeError(f"expected an H100 with 32 GiB free for the 4B LoRA recipe, got {gpu} with {free_gpu / gib:.1f} GiB")
+    if disk.free < 2 * gib:
+        raise RuntimeError(f"checkpoint volume has {disk.free / gib:.2f} GiB free, need 2 GiB for saves")
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL["id"], revision=BASE_MODEL["revision"], local_files_only=True)
     max_tokens = verify_tokenization(rows, recipe, tokenizer)
     print(f"Verified {len(rows)} tokenized conversations. Longest sequence has {max_tokens} tokens.", flush=True)
 
-    destination.mkdir(parents=True, exist_ok=False)
-    config = destination / "recipe.yaml"
-    config.write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
-    subprocess.run([sys.executable, "scripts/training/sft.py", str(config)], cwd="/workspace", check=True)
+    config = run_training(destination, yaml.safe_dump(recipe, sort_keys=False))
     checkpoint = destination / "checkpoint-100"
     config_path = checkpoint / "adapter_config.json"
     adapter_config = json.loads(config_path.read_bytes())

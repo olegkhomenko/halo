@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "project" / "src"))
 
 from halo_frugal.index_store import build_index  # noqa: E402
 
-from project.scripts import prepare_evidence_sft  # noqa: E402
+from project.scripts import prepare_evidence_sft, run_modal_evidence_sft  # noqa: E402
 
 URL = "https://docs.example.com/timeout"
 QUOTE = "The public API has a default timeout of 30 seconds."
@@ -70,3 +70,19 @@ class EvidenceSftTests(unittest.TestCase):
             (self.index / "documents.json").write_text("[]", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "training input digest mismatch"):
                 prepare_evidence_sft.load_training_inputs(manifest)
+
+    def test_training_output_starts_empty_and_retains_effective_recipe(self) -> None:
+        destination = self.root / "run"
+        config_text = f"output_dir: {destination}\n"
+
+        def check_start(command, **kwargs):
+            self.assertEqual(list(destination.iterdir()), [])
+            config = Path(command[-1])
+            self.assertNotEqual(config.parent, destination)
+            self.assertEqual(config.read_text(), config_text)
+            self.assertTrue(kwargs["check"])
+
+        with patch.object(run_modal_evidence_sft.subprocess, "run", side_effect=check_start):
+            saved = run_modal_evidence_sft.run_training(destination, config_text)
+        self.assertEqual(saved, destination / "recipe.yaml")
+        self.assertEqual(saved.read_text(), config_text)
