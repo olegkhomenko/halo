@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from halo_frugal.index_store import PageNotFoundError, open_page, search_docs
+from halo_frugal.index_store import PageNotFoundError, open_page, search_docs, tokenize
 
 TOOL_NAMES = ("search_docs", "open_page")
 MAX_ROUNDS = 4
+PASSAGE_CHARS = 2000
+MAX_SEARCH_HITS = 5
 Clock = Callable[[], float]
 
 
@@ -36,14 +39,16 @@ class EpisodeResult:
     total_tokens: int
     tool_calls: int
     malformed_calls: int
-    cited_urls: list[str]
+    observations: list[dict[str, Any]]
+    budget_outcome: str
     wall_time_s: float
     calls: list[dict[str, Any]]
 
     def as_output(self) -> dict[str, Any]:
         return {
             "answer": self.answer,
-            "cited_urls": self.cited_urls,
+            "observations": self.observations,
+            "budget_outcome": self.budget_outcome,
             "total_tokens": self.total_tokens,
             "tool_calls": self.tool_calls,
             "wall_time_s": self.wall_time_s,
@@ -60,13 +65,19 @@ def normalize_call(name: str, arguments: Any, raw: str) -> ToolCall:
         if not isinstance(query, str) or not query.strip():
             return ToolCall(name=name, arguments={}, parsed=False, raw=raw)
         k = arguments.get("k", 5)
-        if not isinstance(k, int):
+        if type(k) is not int or not 1 <= k <= MAX_SEARCH_HITS:
             return ToolCall(name=name, arguments={}, parsed=False, raw=raw)
         return ToolCall(name=name, arguments={"query": query, "k": k}, parsed=True, raw=raw)
     url = arguments.get("url")
     if not isinstance(url, str) or not url.strip():
         return ToolCall(name="open_page", arguments={}, parsed=False, raw=raw)
-    return ToolCall(name="open_page", arguments={"url": url}, parsed=True, raw=raw)
+    args = {"url": url}
+    if "offset" in arguments:
+        offset = arguments["offset"]
+        if type(offset) is not int or offset < 0:
+            return ToolCall(name=name, arguments={}, parsed=False, raw=raw)
+        args["offset"] = offset
+    return ToolCall(name="open_page", arguments=args, parsed=True, raw=raw)
 
 
 def render_tool_call(name: str, arguments: dict[str, Any]) -> str:
@@ -102,6 +113,17 @@ def parse_tool_text(content: str) -> ToolCall | None:
     return normalize_call(name, arguments, content)
 
 
+def page_passage(url: str, text: str, question: str, offset: int | None) -> dict[str, Any]:
+    """Return the requested character range or the best lexical window for the question."""
+    if offset is None:
+        terms = set(tokenize(question))
+        starts = range(0, max(1, len(text)), PASSAGE_CHARS // 2)
+        offset = max(starts, key=lambda start: len(terms.intersection(tokenize(text[start:start + PASSAGE_CHARS]))))
+    start = min(offset, len(text))
+    end = min(start + PASSAGE_CHARS, len(text))
+    return {"url": url, "start": start, "end": end, "length": len(text), "text": text[start:end]}
+
+
 def run_episode(
     index_dir: Path,
     question: str,
@@ -118,7 +140,9 @@ def run_episode(
             "role": "system",
             "content": (
                 "Look up the documentation with search_docs and open_page, then answer. "
-                "A tool call is JSON with tool and arguments."
+                "A tool call is JSON with tool and arguments. You have four turns including your final answer. "
+                "open_page returns a passage relevant to the question, or a passage at a requested character offset. "
+                "Give a concise answer and list the URLs supporting it on a separate line beginning with Sources:."
             ),
         },
         {"role": "user", "content": question},
@@ -126,9 +150,10 @@ def run_episode(
     total_tokens = 0
     tool_calls = 0
     malformed = 0
-    cited: list[str] = []
+    observations: list[dict[str, Any]] = []
     calls: list[dict[str, Any]] = []
     answer = ""
+    outcome = "turn_limit"
     for _round in range(MAX_ROUNDS):
         turn = completer(messages, seed)
         total_tokens += int(turn.tokens)
@@ -139,6 +164,7 @@ def run_episode(
                 pending = [parsed]
         if not pending:
             answer = turn.content
+            outcome = "answered" if answer.strip() else "empty_answer"
             break
         messages.append({"role": "assistant", "content": assistant_history(turn)})
         for call in pending:
@@ -155,6 +181,8 @@ def run_episode(
                     k=int(call.arguments.get("k") or 5),
                 )
                 messages.append({"role": "tool", "content": json.dumps(hits)})
+                for hit in hits:
+                    observations.append({"url": hit["url"], "start": 0, "end": len(hit["snippet"]), "text": hit["snippet"]})
                 continue
             url = call.arguments["url"]
             try:
@@ -162,9 +190,9 @@ def run_episode(
             except PageNotFoundError as exc:
                 messages.append({"role": "tool", "content": str(exc)})
                 continue
-            if url not in cited:
-                cited.append(url)
-            messages.append({"role": "tool", "content": text[:2000]})
+            passage = page_passage(url, text, question, call.arguments.get("offset"))
+            observations.append(passage)
+            messages.append({"role": "tool", "content": json.dumps(passage, ensure_ascii=False)})
         else:
             continue
         break
@@ -173,7 +201,8 @@ def run_episode(
         total_tokens=total_tokens,
         tool_calls=tool_calls,
         malformed_calls=malformed,
-        cited_urls=cited,
+        observations=observations,
+        budget_outcome=outcome,
         wall_time_s=now() - started,
         calls=calls,
     )

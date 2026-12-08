@@ -7,6 +7,17 @@ from collections import Counter
 from urllib.parse import urlsplit, urlunsplit
 
 from halo_frugal.schema import SavedPage, content_hash, utc_now
+from halo_frugal.sites import Matrix, Slot
+
+FINALIZATION_VALIDATION_SITES = ("flyio", "lemon-squeezy", "ruff", "polars", "revenuecat", "turso")
+FINALIZATION_TEST_SITES = ("adyen", "pydantic", "qdrant", "posthog", "convex")
+
+
+def is_finalization_site(slot: Slot, matrix: Matrix) -> bool:
+    return slot == matrix.slot_by_site(slot.site) and (
+        (slot.split == "val" and slot.site in FINALIZATION_VALIDATION_SITES)
+        or (slot.split == "test" and slot.site in FINALIZATION_TEST_SITES)
+    )
 
 SKIP_SUFFIXES = {
     ".png",
@@ -94,6 +105,48 @@ def select_urls(
     return pending[:room], skipped
 
 
+def finalization_url_key(url: str) -> str:
+    parts = urlsplit(canonical_url(url))
+    path = parts.path.removesuffix(".md") or "/"
+    return urlunsplit((parts.scheme, parts.netloc, path, parts.query, ""))
+
+
+def finalization_links(links: list[str], slot: Slot, matrix: Matrix) -> list[str]:
+    """Select in-scope documents; prefer the HTML URL when both representations are mapped."""
+    root = urlsplit(slot.root_url).path.rstrip("/")
+    chosen: dict[str, str] = {}
+    for link in sorted({canonical_url(link) for link in links}):
+        key = finalization_url_key(link)
+        parts = urlsplit(key)
+        if parts.scheme != "https" or not (parts.path == root or parts.path.startswith(root + "/")):
+            continue
+        if exclusion_reason(key, slot.root_url, matrix.exclude_segments, slot.include_prefixes,
+                            slot.extra_exclude_segments):
+            continue
+        segments = set(parts.path.lower().strip("/").split("/"))
+        if segments & {"_next", "404", "404.html", "500", "500.html", "not-found"}:
+            continue
+        if key not in chosen or link == key:
+            chosen[key] = link
+    return [chosen[key] for key in sorted(chosen)]
+
+
+def finalization_pages(pages: list[SavedPage], slot: Slot, matrix: Matrix) -> list[SavedPage]:
+    """Return unique usable documents for this slot, excluding alternate providers and HTTP errors."""
+    by_url = {canonical_url(p.url): p for p in pages
+              if p.kept and p.site == slot.site and p.domain == slot.domain and 200 <= p.status_code < 300}
+    selected = finalization_links(list(by_url), slot, matrix)
+    seen: set[str] = set()
+    result: list[SavedPage] = []
+    for url in selected:
+        page = by_url[url]
+        digest = content_hash(page.markdown)
+        if page.markdown.strip() and digest not in seen:
+            result.append(page)
+            seen.add(digest)
+    return result
+
+
 def _is_english(text: str) -> bool:
     letters = [char for char in text if char.isalpha()]
     if len(letters) < 40:
@@ -102,9 +155,7 @@ def _is_english(text: str) -> bool:
     if latin / len(letters) < 0.8:
         return False
     words = re.findall(r"[A-Za-z']+", text.lower())
-    if len(words) >= 20 and sum(1 for word in words if word in STOPWORDS) < 2:
-        return False
-    return True
+    return len(words) < 20 or sum(1 for word in words if word in STOPWORDS) >= 2
 
 
 def _protected(lines: list[str]) -> set[int]:

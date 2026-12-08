@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 import tempfile
 import unittest
@@ -60,6 +59,39 @@ class FakeTransport:
 
 
 class CollectTests(unittest.TestCase):
+    def test_finalization_scope_aliases_and_resume(self) -> None:
+        matrix = replace(load_matrix(), min_kept_pages=2)
+        slot = matrix.slot_by_site("ruff")
+        root = slot.root_url
+        good = [root + "/guide", root + "/only.md"]
+        links = [root + "/guide.md", root + "/404", root + "/_next/image", root + "ed/other",
+                 root.replace("/ruff", "/uv/guide"), *good]
+        transport = FakeTransport(
+            {root: links}, {url: {"status": 200, "markdown": _body(i)} for i, url in enumerate(good)},
+        )
+        client = FirecrawlClient(SECRET, transport=transport, sleeper=lambda _seconds: None)
+        with tempfile.TemporaryDirectory() as tmp:
+            raw = Path(tmp)
+            result = collect_matrix((slot,), matrix, raw, client, pilot=False, finalization=True, page_limit=2)
+            self.assertEqual([url for path, url in transport.calls if path.endswith("scrape")], good)
+            self.assertEqual(result["sites"][0]["eligible_unique_pages"], 2)
+            self.assertEqual(result["sites"][0]["newly_saved_pages"], 2)
+            again = collect_matrix((slot,), matrix, raw, None, pilot=False, finalization=True, page_limit=2)
+            self.assertEqual(again["sites"][0]["newly_saved_pages"], 0)
+            self.assertEqual(again["spent_credits"], result["spent_credits"])
+
+    def test_finalization_thin_primary_records_shortfall_without_backup(self) -> None:
+        matrix = load_matrix()
+        slot = matrix.slot_by_site("pydantic")
+        url = slot.root_url + "guide"
+        transport = FakeTransport({slot.root_url: [url]}, {url: {"status": 400, "markdown": _body(0)}})
+        client = FirecrawlClient(SECRET, transport=transport, sleeper=lambda _seconds: None)
+        with tempfile.TemporaryDirectory() as tmp:
+            result = collect_matrix((slot,), matrix, Path(tmp), client, pilot=False, finalization=True, page_limit=40)
+            self.assertEqual(len(transport.calls), 2)
+            self.assertFalse(result["sites"][0]["active"])
+            self.assertEqual(result["sites"][0]["eligible_unique_pages"], 0)
+
     def test_matrix_has_pilot_sites(self) -> None:
         matrix = load_matrix()
         self.assertEqual(matrix.pilot_sites, ("vllm", "stripe", "duckdb"))
@@ -176,9 +208,8 @@ class CollectTests(unittest.TestCase):
         scrapes = {links[0]: {"status": 200, "markdown": _body(7)}}
         transport = FakeTransport({slot.root_url: links}, scrapes)
         client = FirecrawlClient(SECRET, transport=transport, sleeper=lambda _seconds: None)
-        with tempfile.TemporaryDirectory() as tmp:
-            with self.assertRaises(SlotBlocked):
-                collect_matrix((slot,), matrix, Path(tmp), client, pilot=False, page_limit=40)
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(SlotBlocked):
+            collect_matrix((slot,), matrix, Path(tmp), client, pilot=False, page_limit=40)
 
 
 if __name__ == "__main__":

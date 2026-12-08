@@ -10,12 +10,17 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
+import urllib.error
 import urllib.request
 from collections import Counter
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import urlsplit
 
+from halo_frugal.clean import finalization_pages, is_finalization_site
 from halo_frugal.envfile import WriterSettings
 from halo_frugal.schema import SavedPage, content_hash, record_id, utc_now
 from halo_frugal.sites import Matrix, Slot
@@ -24,6 +29,9 @@ from halo_frugal.verify import RecordCheckError, verify_record
 PROMPT_VERSION = "pilot-2"
 PUBLISHED_PROMPT_VERSION = "published-1"
 SLICE_PROMPT_VERSION = "slice-1"
+FINALIZATION_PROMPT_VERSION = "finalization-1"
+FINALIZATION_BATCH_PAGES = 6
+FINALIZATION_PASSAGE_CHARS = 6000
 WRITER_SKIP_SEGMENTS = frozenset({"reference", "api", "api-reference", "_modules", "generated"})
 # Kimi K3.1 Pro accepts 1,048,576 tokens. This character budget stays under that cap.
 WRITER_INPUT_CHAR_BUDGET = 2_800_000
@@ -126,9 +134,6 @@ def quotas_for_split(split: str) -> dict[str, int]:
 
 
 def _urllib_transport(url: str, body: dict[str, Any], headers: dict[str, str]) -> tuple[int, dict[str, Any]]:
-    import time
-    import urllib.error
-
     stream_body = dict(body)
     stream_body["stream"] = True
     payload = json.dumps(stream_body).encode("utf-8")
@@ -612,6 +617,120 @@ def generate_slice(
         filled.append(slot.site)
     _store_slice_shortfall(slice_dir, shortfalls, filled)
     return 1 if shortfalls else 0
+
+
+def _cached_writer_content(path: Path) -> str:
+    response = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(response, dict) or not isinstance(response.get("content"), str) or not response["content"].strip():
+        raise ValueError(f"invalid writer cache: {path}")
+    return response["content"]
+
+
+def _accept_finalization_rows(
+    content: str, slot: Slot, corpus: dict[str, str], offered: dict[str, str],
+    rows: dict[str, dict], counts: dict[str, Counter], failures: Counter,
+) -> None:
+    try:
+        candidates = parse_records(content)
+    except (WriterError, ValueError) as exc:
+        failures[str(exc)] += 1
+        return
+    for raw in candidates:
+        if not isinstance(raw, dict):
+            failures["invalid record"] += 1
+            continue
+        kind = raw.get("question_type", raw.get("type"))
+        if kind not in TARGETS:
+            failures["unknown question type"] += 1
+            continue
+        counts["discovered"][kind] += 1
+        try:
+            if kind == "abstention" and (raw.get("required_facts") or raw.get("gold_quotes")):
+                raise ValueError("abstention contains fabricated evidence")
+            record = normalize_candidate(raw, slot)
+            _snap_record(record, offered)
+            verify_record(record, offered)
+            if kind == "abstention":
+                verify_record(record, corpus)
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            failures[str(exc)] += 1
+            continue
+        counts["verified"][kind] += 1
+        key = " ".join(record["question"].lower().split())
+        if key in rows:
+            counts["duplicates"][kind] += 1
+            continue
+        rows[key] = record
+        counts["accepted"][kind] += 1
+
+
+def generate_finalization(
+    *, slots: tuple[Slot, ...], matrix: Matrix, raw_root: Path, artifacts_root: Path,
+    output_dir: Path, client: ChatCompletionsClient, seed: int, cache_only: bool = False,
+) -> None:
+    """Stage verified candidates and per-site counts, retaining partials and surplus for assembly."""
+    if not slots or any(not is_finalization_site(slot, matrix) for slot in slots):
+        raise ValueError("finalization requires named held-out sites")
+    scratch = output_dir / "candidates"
+    scratch.mkdir(parents=True, exist_ok=True)
+    cache = output_dir / "writer_cache"
+    cache.mkdir(parents=True, exist_ok=True)
+    for slot in slots:
+        primary = raw_root / slot.domain / slot.site
+        saved = load_kept_pages(primary)
+        pages = finalization_pages(saved, slot, matrix)
+        corpus = {page.url: page.markdown for page in pages}
+        counts = {name: Counter(dict.fromkeys(TARGETS, 0)) for name in ("discovered", "verified", "duplicates", "accepted")}
+        failures: Counter = Counter()
+        rows: dict[str, dict] = {}
+        requests_used: list[dict[str, str]] = []
+        reason = None
+        if len(pages) < matrix.min_kept_pages:
+            reason = f"{len(pages)} eligible primary pages; minimum {matrix.min_kept_pages}"
+        else:
+            # Previously paid slice output may contain re-usable evidence. Check it against today's inputs.
+            legacy_pages = fit_writer_pages(pages_for_writer(saved))
+            model = client.settings.model
+            legacy_key = cache_key(model, seed, [page.content_hash or content_hash(page.markdown)
+                                                   for page in legacy_pages], SLICE_PROMPT_VERSION)
+            legacy = artifacts_root / "writer_cache" / f"{legacy_key}.json"
+            if legacy.is_file():
+                offered = {page.url: page.markdown for page in legacy_pages if page.url in corpus}
+                _accept_finalization_rows(_cached_writer_content(legacy), slot, corpus, offered, rows, counts, failures)
+                requests_used.append({"profile": SLICE_PROMPT_VERSION, "request_digest": legacy_key})
+            ordered = sorted(pages_for_writer(pages), key=lambda p: content_hash(f"{seed}\n{p.url}"))
+            for start in range(0, len(ordered), FINALIZATION_BATCH_PAGES):
+                missing = {kind: target - counts["accepted"][kind] for kind, target in matrix.pilot_quotas.items()
+                           if counts["accepted"][kind] < target}
+                if not missing:
+                    break
+                batch = [replace(page, markdown=page.markdown[:FINALIZATION_PASSAGE_CHARS])
+                         for page in ordered[start:start + FINALIZATION_BATCH_PAGES]]
+                messages = _messages(slot, batch, seed, missing)
+                key = content_hash(json.dumps([FINALIZATION_PROMPT_VERSION, client.settings.base_url,
+                                               model, messages], ensure_ascii=False))
+                cached = cache / f"{key}.json"
+                if cached.is_file():
+                    content = _cached_writer_content(cached)
+                else:
+                    if cache_only:
+                        raise WriterError(f"{slot.site}: missing cached writer response {key}")
+                    if not model or not client.settings.api_key:
+                        raise WriterError(f"{slot.site}: set writer model and credentials for a required request")
+                    content = client.complete(messages)
+                    cached.write_text(json.dumps({"content": content}, ensure_ascii=False) + "\n", encoding="utf-8")
+                requests_used.append({"profile": FINALIZATION_PROMPT_VERSION, "request_digest": key})
+                offered = {page.url: page.markdown for page in batch}
+                _accept_finalization_rows(content, slot, corpus, offered, rows, counts, failures)
+            if any(counts["accepted"][kind] < target for kind, target in matrix.pilot_quotas.items()):
+                reason = "eligible pages exhausted before every question type filled"
+        write_jsonl(scratch / f"{slot.site}.jsonl", list(rows.values()))
+        report = {"site": slot.site, "seed": seed, "writer_model": client.settings.model,
+                  "eligible_pages": len(pages), "reason": reason, **counts, "quota": matrix.pilot_quotas,
+                  "failures": failures, "requests": requests_used}
+        (scratch / f"{slot.site}.shortfall.json").write_text(
+            json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False) + "\n", encoding="utf-8",
+        )
 
 
 def _load_manifest(raw_root: Path) -> dict[str, Any]:

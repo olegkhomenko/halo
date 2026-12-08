@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from halo_frugal.verify import RecordCheckError, distinctive_fact
@@ -39,38 +40,79 @@ def abstention_hit(record: dict[str, Any], answer: str) -> bool:
     return refused and fact not in answer
 
 
+_URL = r"https?://[^\s<>\[\]()]+"
+_SOURCE_LINE = re.compile(r"^\s*(?:sources?|citations?)\s*:\s*(.*)", re.IGNORECASE)
+_MARKDOWN_CITATION = re.compile(r"\[[^\]]*\]\((" + _URL + r")\)|\((" + _URL + r")\)")
+
+
+def answer_parts(answer: str) -> tuple[str, list[str]]:
+    """Separate explicit source lines and inline citation links from the answer value."""
+    lines = []
+    urls = []
+
+    def take_link(match: re.Match) -> str:
+        urls.append(match.group(1) or match.group(2))
+        return ""
+
+    for line in answer.splitlines():
+        source = _SOURCE_LINE.match(line)
+        if source:
+            urls.extend(re.findall(_URL, source.group(1)))
+        else:
+            lines.append(_MARKDOWN_CITATION.sub(take_link, line))
+    return "\n".join(lines).strip(), list(dict.fromkeys(url.rstrip(".,;") for url in urls))
+
+
 def score_record(
     record: dict[str, Any],
     output: dict[str, Any],
     pages_by_url: dict[str, str],
 ) -> dict[str, Any]:
     answer = str(output.get("answer") or "")
-    cited = list(output.get("cited_urls") or [])
+    value, citations = answer_parts(answer)
     question_type = record["question_type"]
+    observations = output.get("observations", [])
+    supported = []
+    for citation in citations:
+        quotes = [item["quote"] for item in record["gold_quotes"] if item["url"] == citation]
+        page = pages_by_url.get(citation, "")
+        for item in observations:
+            if item["url"] != citation:
+                continue
+            view = page[item["start"]:item["end"]]
+            if view == item["text"] and any(quote in view for quote in quotes):
+                supported.append(citation)
+                break
     point: dict[str, Any] = {
         "id": record["id"],
+        "site": record["site"],
+        "site": record["site"],
         "question_type": question_type,
+        "answer": answer,
+        "cited_urls": citations,
+        "supported_urls": supported,
+        "observations": [{key: item[key] for key in ("url", "start", "end")} for item in observations],
+        "calls": output.get("calls", []),
+        "budget_outcome": output.get("budget_outcome"),
         "exact_match": None,
         "fact_coverage": None,
+        "troubleshooting_fact_coverage": None,
         "citation_precision": None,
         "abstention_correct": None,
-        "total_tokens": int(output.get("total_tokens") or 0),
-        "tool_calls": int(output.get("tool_calls") or 0),
-        "wall_time_s": float(output.get("wall_time_s") or 0.0),
+        "total_tokens": int(output["total_tokens"]),
+        "tool_calls": int(output["tool_calls"]),
+        "wall_time_s": float(output["wall_time_s"]),
     }
     if question_type == "exact_parameter":
-        point["exact_match"] = 1.0 if normalize_answer(answer) == normalize_answer(record["answer"]) else 0.0
-    if question_type == "multi_hop":
+        point["exact_match"] = float(normalize_answer(value) == normalize_answer(record["answer"]))
+    if question_type in ("multi_hop", "troubleshooting"):
         facts = record["required_facts"]
-        point["fact_coverage"] = (
-            sum(1 for fact in facts if fact in answer) / len(facts) if facts else 0.0
-        )
-    quotes = record["gold_quotes"]
-    if record["is_answerable"] and quotes:
-        hits = sum(1 for entry in quotes if citation_hit(entry, answer, cited, pages_by_url))
-        point["citation_precision"] = hits / len(quotes)
+        key = "fact_coverage" if question_type == "multi_hop" else "troubleshooting_fact_coverage"
+        point[key] = sum(fact in value for fact in facts) / len(facts) if facts else None
+    if record["is_answerable"] and record["gold_quotes"]:
+        point["citation_precision"] = len(supported) / len(citations) if citations else 0.0
     if question_type == "abstention":
-        point["abstention_correct"] = 1.0 if abstention_hit(record, answer) else 0.0
+        point["abstention_correct"] = float(abstention_hit(record, value))
     return point
 
 
@@ -83,6 +125,20 @@ def quality_of(point: dict[str, Any]) -> float | None:
     return _mean(parts)
 
 
+def _metrics(points: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    metrics = {}
+    for name, field in (
+        ("exact_parameter", "exact_match"),
+        ("multi_hop", "fact_coverage"),
+        ("abstention_accuracy", "abstention_correct"),
+        ("citation_precision", "citation_precision"),
+        ("troubleshooting", "troubleshooting_fact_coverage"),
+    ):
+        values = [p[field] for p in points if p[field] is not None]
+        metrics[name] = {"score_sum": sum(values), "denominator": len(values), "value": _mean(values)}
+    return metrics
+
+
 def score_dataset(
     records: list[dict[str, Any]],
     outputs: dict[str, dict[str, Any]],
@@ -91,16 +147,11 @@ def score_dataset(
     seed: int,
     checkpoint: str,
 ) -> dict[str, Any]:
-    """Primary block for FR-037. Every row is written, including a low score."""
-    points = [score_record(record, outputs.get(record["id"], {}), pages_by_url) for record in records]
-    exact = [point["exact_match"] for point in points if point["exact_match"] is not None]
-    facts = [point["fact_coverage"] for point in points if point["fact_coverage"] is not None]
-    citations = [
-        point["citation_precision"] for point in points if point["citation_precision"] is not None
-    ]
-    abstention = [
-        point["abstention_correct"] for point in points if point["abstention_correct"] is not None
-    ]
+    """Score every row and report both the split and site denominators."""
+    if not records:
+        raise ValueError("cannot score an empty split")
+    points = [score_record(record, outputs[record["id"]], pages_by_url) for record in records]
+    metrics = _metrics(points)
     total_tokens = sum(point["total_tokens"] for point in points)
     tool_calls = sum(point["tool_calls"] for point in points)
     wall_time_s = sum(point["wall_time_s"] for point in points)
@@ -112,10 +163,13 @@ def score_dataset(
     return {
         "seed": seed,
         "checkpoint": checkpoint,
-        "exact_parameter": _mean(exact),
-        "multi_hop": _mean(facts),
-        "citation_precision": _mean(citations),
-        "abstention_accuracy": _mean(abstention),
+        **{name: metric["value"] for name, metric in metrics.items()},
+        "metrics": metrics,
+        "site_metrics": {
+            site: _metrics([point for point in points if point["site"] == site])
+            for site in sorted({point["site"] for point in points})
+        },
+        "attempted": len(records),
         "total_tokens": total_tokens,
         "tool_calls": tool_calls,
         "wall_time_s": wall_time_s,

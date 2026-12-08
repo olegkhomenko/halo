@@ -13,12 +13,26 @@ sys.path.insert(0, str(ROOT / "project" / "src"))
 
 from halo_frugal.checkpoint_completer import (  # noqa: E402
     adapter_base_id,
+    generated_text,
     parse_generation,
     resolve_template_messages,
 )
 
 
 class ParseGenerationTests(unittest.TestCase):
+    def test_terminal_tokens_are_removed_without_losing_tool_delimiters(self) -> None:
+        class Tokenizer:
+            pad_token_id = 0
+            eos_token_id = 1
+
+            def decode(self, ids, *, skip_special_tokens):
+                self_ids = {2: "<tool_call>", 3: "30 seconds", 4: "</tool_call>"}
+                assert not skip_special_tokens
+                return "".join(self_ids[token] for token in ids)
+
+        self.assertEqual(generated_text(Tokenizer(), [2, 3, 4, 9, 1, 0], [1, 9]),
+                         "<tool_call>30 seconds</tool_call>")
+
     def test_tool_call_block_parses(self) -> None:
         text = '<tool_call>\n{"name": "search_docs", "arguments": {"query": "timeout", "k": 3}}\n</tool_call>'
         content, calls = parse_generation(text)

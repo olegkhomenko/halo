@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import socket
@@ -9,11 +10,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "project" / "src"))
 
-from halo_frugal.eval_agent import ModelTurn, ToolCall, normalize_call, run_episode  # noqa: E402
+from halo_frugal.eval_agent import ModelTurn, ToolCall, normalize_call, page_passage, run_episode  # noqa: E402
 from halo_frugal.eval_score import score_dataset  # noqa: E402
 from halo_frugal.index_store import build_index  # noqa: E402
 
@@ -126,6 +128,71 @@ class EvalTests(unittest.TestCase):
         rows.write_text("".join(json.dumps(record) + "\n" for record in _records()), encoding="utf-8")
         return rows, index
 
+    def test_deep_source_is_observable_and_opening_it_is_not_a_citation(self) -> None:
+        record = _records()[0]
+        padded = "# Setup\n" + "menu " * 1100 + QUOTE
+        with tempfile.TemporaryDirectory() as tmp:
+            index = Path(tmp)
+            build_index([{"url": URL, "markdown": padded}], index)
+            for answer, expected in (
+                ("30 seconds", 0.0),
+                (f"30 seconds\nSources: {URL}", 1.0),
+                (f"30 seconds\nSources: {URL} https://example.com/unrelated", 0.5),
+            ):
+                output = run_episode(index, record["question"], Scripted(_search_then_open(answer)), seed=0).as_output()
+                self.assertTrue(any(QUOTE in item["text"] for item in output["observations"]))
+                result = score_dataset([record], {record["id"]: output}, {URL: padded}, seed=0, checkpoint="fixture")
+                self.assertEqual(result["citation_precision"], expected)
+                self.assertEqual(result["exact_parameter"], 1)
+                self.assertEqual(result["metrics"]["abstention_accuracy"], {"value": None, "score_sum": 0, "denominator": 0})
+                self.assertEqual(result["site_metrics"]["example"]["abstention_accuracy"]["denominator"], 0)
+            # Opening an irrelevant range of the correct document does not expose its supporting quote.
+            output["observations"] = [page_passage(URL, padded, "timeout", 0)]
+            self.assertEqual(score_dataset([record], {record["id"]: output}, {URL: padded},
+                                           seed=0, checkpoint="fixture")["citation_precision"], 0)
+            deep = normalize_call("open_page", {"url": URL, "offset": padded.index(QUOTE)}, "x")
+            self.assertEqual(page_passage(URL, padded, "timeout", deep.arguments["offset"])["text"], QUOTE)
+
+    def test_release_scores_real_loader_and_refuses_tampered_inputs(self) -> None:
+        script = _load_script("eval_model.py")
+        sha = "a" * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index = root / "index" / "test"
+            build_index([{"url": URL, "markdown": PAGE}], index)
+            rows = root / "test.jsonl"
+            rows.write_text("".join(json.dumps(dict(row, site="adyen")) + "\n" for row in _records()))
+            manifest = root / "manifest.json"
+            files = [rows, *index.glob("*.json")]
+            base = root / "snapshots" / sha
+            base.mkdir(parents=True)
+            (base / "config.json").write_text("{}")
+            data = {"profile": "finalization", "base_model": {"id": "Qwen/fixture", "revision": sha},
+                    "splits": {"test": {"sites": ["adyen"], "rows": 2}},
+                    "files": {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}}
+            manifest.write_text(json.dumps(data))
+            args = ["--release", str(manifest), "--split", "test", "--checkpoint", str(base),
+                    "--output-dir", str(root / "out")]
+            model = Scripted(_search_then_open("30 seconds") + _search_then_open("No answer"))
+            with patch.object(script, "CheckpointCompleter") as loader, patch.dict("os.environ"):
+                loader.return_value.side_effect = model
+                loader.return_value.hardware.return_value = "fixture GPU"
+                self.assertEqual(script.main(args), 0)
+                loader.assert_called_once_with(str(base), base_checkpoint=str(base.resolve()), local_only=True)
+                report = json.loads((root / "out" / f"test-{sha}-seed0.json").read_text())
+                self.assertEqual(report["hardware"], "fixture GPU")
+                self.assertEqual(report["input_digests"], data["files"])
+                loader.reset_mock()
+                self.assertEqual(script.main([*args, "--checkpoint", str(root / "wrong-snapshot")]), 1)
+                data["profile"] = "validation-draft"
+                manifest.write_text(json.dumps(data))
+                self.assertEqual(script.main(args), 1)
+                data["profile"] = "finalization"
+                manifest.write_text(json.dumps(data))
+                (index / "bm25.json").write_text("{}")
+                self.assertEqual(script.main(args), 1)
+                loader.assert_not_called()
+
     def test_repeat_runs_match_and_train_is_refused(self) -> None:
         script = _load_script("eval_model.py")
         with tempfile.TemporaryDirectory() as tmp:
@@ -196,7 +263,11 @@ class EvalTests(unittest.TestCase):
         precise = score_dataset(
             records,
             {
-                "exact0001": {"answer": "30 seconds", "cited_urls": [URL], "total_tokens": 10, "tool_calls": 2, "wall_time_s": 0.1},
+                "exact0001": {
+                    "answer": f"30 seconds\nSources: {URL}",
+                    "observations": [page_passage(URL, PAGE, "timeout", 0)],
+                    "total_tokens": 10, "tool_calls": 2, "wall_time_s": 0.1,
+                },
                 "abstain01": {
                     "answer": "The documentation does not contain the fact.",
                     "cited_urls": [],

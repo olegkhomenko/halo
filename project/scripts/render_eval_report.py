@@ -56,9 +56,14 @@ def load_reports(paths: list[Path]) -> list[dict]:
     reports = []
     for path in paths:
         payload = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(payload, dict):
-            raise ValueError(f"{path} is not a JSON object")
-        reports.append(payload)
+        if isinstance(payload, dict):
+            reports.append(payload)
+        elif isinstance(payload, list) and all(
+            isinstance(item, dict) and isinstance(item.get("report"), dict) and "model" in item for item in payload
+        ):
+            reports.extend({**item["report"], "label": item["model"]} for item in payload)
+        else:
+            raise ValueError(f"{path} does not contain evaluation reports")
     return reports
 
 
@@ -102,6 +107,26 @@ def pareto_frontier(reports: list[dict]) -> tuple[list[dict], list[str]]:
 
 
 def render(reports: list[dict]) -> str:
+    if reports and all("metrics" in report for report in reports):
+        metrics = (
+            "exact_parameter", "multi_hop", "abstention_accuracy", "citation_precision", "troubleshooting"
+        )
+        columns = ("Model", "Seed", *metrics, "Generated tokens", "Tool calls", "Malformed calls")
+        lines = [
+            "## Eval comparison",
+            "",
+            "| " + " | ".join(columns) + " |",
+            "| " + " | ".join("---" for _ in columns) + " |",
+        ]
+        for report in reports:
+            cells = [str(report.get("label", report["checkpoint"])), str(report["seed"])]
+            for key in metrics:
+                point = report["metrics"][key]
+                score = "—" if point["value"] is None else str(point["value"])
+                cells.append(f"{score} (n={point['denominator']})")
+            cells.extend(str(report[k]) for k in ("total_tokens", "tool_calls", "malformed_calls"))
+            lines.append("| " + " | ".join(cells) + " |")
+        return "\n".join(lines) + "\n"
     header = "| " + " | ".join(COLUMNS) + " |"
     rule = "| " + " | ".join("---" for _ in COLUMNS) + " |"
     rows = ["| " + " | ".join(cell(report, column) for column in COLUMNS) + " |" for report in reports]

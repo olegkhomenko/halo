@@ -251,7 +251,7 @@ class LaunchTests(unittest.TestCase):
         self.assertIn(".entrypoint([])", source)
         self.assertIn("version=2", source)
         self.assertIn("add_local_dir", source)
-        self.assertIn("whitehalo==", source)
+        self.assertIn("python scripts/training/sft.py", completed.stdout)
         self.assertNotIn("pip install vllm", source)
 
 

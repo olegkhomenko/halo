@@ -6,7 +6,7 @@ update this file in the same commit as the manifest, and state no number here th
 ## Track
 
 - Track: ft-hf
-- Model: Qwen/Qwen3-4B
+- Model: Qwen/Qwen3-4B-Instruct-2507
 - Category (optimization tracks): none (post-training track)
 - Reference row (optimization tracks): none
 - Best-use tracks: firecrawl, white-circle, nebius, openrouter, modal
@@ -15,7 +15,7 @@ update this file in the same commit as the manifest, and state no number here th
 
 ## What changed and why
 
-The dataset pipeline for a documentation research agent is specified in `specs/001-docs-dataset-pipeline/spec.md`. No training run has been measured, so the result fields stay empty.
+Halo-Frugal trains a documentation research assistant that searches a saved corpus and cites the passages it uses. The dataset separates training, validation, and public-score sites. The evaluation reports answer quality, supported citations, and tool and token costs. Existing Halo LoRA runs supply the candidates for validation.
 
 ## Result
 

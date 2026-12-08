@@ -6,13 +6,14 @@ import argparse
 import json
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "project" / "src"))
 
-from halo_frugal.export_hub import export_dataset  # noqa: E402
+from halo_frugal.export_hub import export_dataset, export_release  # noqa: E402
 from halo_frugal.generate import read_jsonl  # noqa: E402
 from halo_frugal.sites import ARTIFACTS_ROOT  # noqa: E402
 
@@ -43,7 +44,24 @@ def main(
     parser = argparse.ArgumentParser(description="Export published splits after the dataset gates.")
     parser.add_argument("--repo", required=True)
     parser.add_argument("--public", action="store_true")
+    parser.add_argument("--profile", choices=("full-matrix", "finalization"), default="full-matrix")
+    parser.add_argument("--release", type=Path, help="finalizer manifest.json")
+    parser.add_argument("--source-rights", type=Path, help="JSON keyed by source origin, documenting source_version, license and redistribution_evidence")
     args = parser.parse_args(argv)
+    hf_token = token if token is not None else os.environ.get("HF_TOKEN", "")
+    if args.profile == "finalization":
+        if not args.release or not args.source_rights or not hf_token:
+            parser.error("finalization export needs --release, --source-rights and HF_TOKEN")
+        try:
+            revision = export_release(repo=args.repo, manifest_path=args.release, rights_path=args.source_rights,
+                                      token=hf_token, public=args.public)
+        except (ValueError, OSError, KeyError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(f"exported {args.repo} at {revision}")
+        return 0
+    if args.release or args.source_rights:
+        parser.error("--release and --source-rights require --profile finalization")
     artifacts = artifacts_root or ARTIFACTS_ROOT
     dataset_dir = artifacts / "dataset"
     loaded = records_by_split
@@ -60,7 +78,6 @@ def main(
     if texts is None:
         texts = {}
     pages = pages_by_url if pages_by_url is not None else _pages(artifacts)
-    hf_token = token if token is not None else os.environ.get("HF_TOKEN", "")
     if not hf_token and uploader is None:
         print("HF_TOKEN is required for export", file=sys.stderr)
         return 1

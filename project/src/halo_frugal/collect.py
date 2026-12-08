@@ -7,7 +7,16 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from halo_frugal.clean import apply_site_clean, canonical_url, judge_page, select_urls
+from halo_frugal.clean import (
+    apply_site_clean,
+    canonical_url,
+    finalization_links,
+    finalization_pages,
+    finalization_url_key,
+    is_finalization_site,
+    judge_page,
+    select_urls,
+)
 from halo_frugal.firecrawl_client import FirecrawlClient, FirecrawlError
 from halo_frugal.schema import SavedPage, empty_manifest, utc_now
 from halo_frugal.sites import Matrix, Slot, storage_dir
@@ -159,11 +168,12 @@ def collect_role(
     matrix: Matrix,
     slot: Slot,
     raw_root: Path,
-    client: FirecrawlClient,
+    client: FirecrawlClient | None,
     role: str,
     root_url: str,
     page_limit: int,
     matrix_cap: bool = True,
+    finalization: bool = False,
 ) -> tuple[dict, list[SavedPage]]:
     backup = role == "backup"
     directory = storage_dir(raw_root, slot, backup=backup)
@@ -176,6 +186,8 @@ def collect_role(
     saved = {page.url for page in pages}
     links = _load_links(directory)
     if links is None:
+        if client is None:
+            raise FirecrawlError(f"FIRECRAWL_API_KEY required to map {slot.site}", attempts=0)
         _guard_one(manifest, matrix_cap=matrix_cap)
         try:
             links, attempts = client.map_url(root_url)
@@ -188,16 +200,25 @@ def collect_role(
         links = [canonical_url(link) for link in links]
         _save_links(directory, links)
         save_manifest(raw_root, manifest)
-    pending, skipped = select_urls(
-        links,
-        root_url,
-        matrix.exclude_segments,
-        slot.include_prefixes,
-        slot.extra_exclude_segments,
-        page_limit,
-        saved,
-    )
+    if finalization:
+        chosen = finalization_links(links, slot, matrix)
+        visited = {finalization_url_key(url) for url in saved}
+        pending = [url for url in chosen if finalization_url_key(url) not in visited]
+        skipped = len(links) - len(chosen)
+        # A completed historical crawl remains a snapshot, even if later filters reject pages.
+        if entry.get("finished_at") and len(saved) >= page_limit:
+            pending = []
+    else:
+        pending, skipped = select_urls(
+            links, root_url, matrix.exclude_segments, slot.include_prefixes,
+            slot.extra_exclude_segments, page_limit, saved,
+        )
+    saved_before = len(pages)
     for url in pending:
+        if finalization and len(finalization_pages(pages, slot, matrix)) >= page_limit:
+            break
+        if client is None:
+            raise FirecrawlError(f"FIRECRAWL_API_KEY required to scrape {slot.site}", attempts=0)
         _guard_one(manifest, matrix_cap=matrix_cap)
         try:
             scraped, attempts = client.scrape_url(url)
@@ -213,9 +234,14 @@ def collect_role(
         )
         save_saved_pages(directory, pages)
         save_manifest(raw_root, manifest)
-    pages = apply_site_clean(pages)
-    save_saved_pages(directory, pages)
+    if not finalization:
+        pages = apply_site_clean(pages)
+        save_saved_pages(directory, pages)
     _refresh_counts(entry, pages, skipped)
+    if finalization:
+        entry["eligible_unique_pages"] = len(finalization_pages(pages, slot, matrix))
+        entry["newly_saved_pages"] = len(pages) - saved_before
+        entry["active"] = entry["eligible_unique_pages"] >= matrix.min_kept_pages
     save_manifest(raw_root, manifest)
     return entry, pages
 
@@ -230,7 +256,7 @@ def collect_slot(
     matrix: Matrix,
     slot: Slot,
     raw_root: Path,
-    client: FirecrawlClient,
+    client: FirecrawlClient | None,
     page_limit: int,
 ) -> None:
     for entry in manifest["sites"]:
@@ -284,11 +310,14 @@ def collect_matrix(
     slots: tuple[Slot, ...],
     matrix: Matrix,
     raw_root: Path,
-    client: FirecrawlClient,
+    client: FirecrawlClient | None,
     *,
     pilot: bool,
     page_limit: int | None = None,
+    finalization: bool = False,
 ) -> dict:
+    if finalization and (pilot or not slots or any(not is_finalization_site(s, matrix) for s in slots)):
+        raise ValueError("finalization collection requires named held-out sites")
     manifest = load_manifest(raw_root, matrix)
     if pilot:
         manifest["pilot"] = {
@@ -298,6 +327,10 @@ def collect_matrix(
         save_manifest(raw_root, manifest)
     for slot in slots:
         limit = page_limit if page_limit is not None else slot.page_limit
+        if finalization:
+            collect_role(manifest=manifest, matrix=matrix, slot=slot, raw_root=raw_root, client=client,
+                         role="primary", root_url=slot.root_url, page_limit=limit, finalization=True)
+            continue
         collect_slot(
             manifest=manifest,
             matrix=matrix,

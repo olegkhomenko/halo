@@ -20,7 +20,7 @@ TOOLS = (
                 "type": "object",
                 "properties": {
                     "query": {"type": "string"},
-                    "k": {"type": "integer"},
+                    "k": {"type": "integer", "minimum": 1, "maximum": 5},
                 },
                 "required": ["query"],
             },
@@ -30,10 +30,10 @@ TOOLS = (
         "type": "function",
         "function": {
             "name": "open_page",
-            "description": "Open one saved documentation page by URL.",
+            "description": "Read a passage of a saved page. Omit offset for the passage closest to the question.",
             "parameters": {
                 "type": "object",
-                "properties": {"url": {"type": "string"}},
+                "properties": {"url": {"type": "string"}, "offset": {"type": "integer", "minimum": 0}},
                 "required": ["url"],
             },
         },
@@ -142,11 +142,23 @@ def parse_generation(text: str) -> tuple[str, list[ToolCall]]:
     return visible, []
 
 
+def generated_text(tokenizer: Any, token_ids: list[int], eos_ids: list[int] | int | None) -> str:
+    """Strip trailing chat terminators while preserving special tool delimiters inside the reply."""
+    stops = set(eos_ids if isinstance(eos_ids, (list, tuple)) else [eos_ids])
+    stops.update((tokenizer.pad_token_id, tokenizer.eos_token_id))
+    end = len(token_ids)
+    while end and token_ids[end - 1] in stops:
+        end -= 1
+    return tokenizer.decode(token_ids[:end], skip_special_tokens=False)
+
+
 class CheckpointCompleter:
     """Greedy instruct generation with thinking left off. The weights load on the first call."""
 
-    def __init__(self, checkpoint: str) -> None:
+    def __init__(self, checkpoint: str, *, base_checkpoint: str | None = None, local_only: bool = False) -> None:
         self.checkpoint = checkpoint
+        self.base_checkpoint = base_checkpoint
+        self.local_only = local_only
         self._tokenizer: Any = None
         self._model: Any = None
 
@@ -157,8 +169,8 @@ class CheckpointCompleter:
         from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
 
         base_id = adapter_base_id(self.checkpoint)
-        source = base_id or self.checkpoint
-        self._tokenizer = AutoTokenizer.from_pretrained(source, trust_remote_code=True)
+        source = self.base_checkpoint or base_id or self.checkpoint
+        self._tokenizer = AutoTokenizer.from_pretrained(source, trust_remote_code=True, local_files_only=self.local_only)
         dtype = torch.bfloat16
         try:
             model = AutoModelForCausalLM.from_pretrained(
@@ -166,6 +178,7 @@ class CheckpointCompleter:
                 dtype=dtype,
                 device_map="cuda",
                 trust_remote_code=True,
+                local_files_only=self.local_only,
             )
         except ValueError as exc:
             if "Unrecognized" not in str(exc) and "does not support" not in str(exc):
@@ -177,11 +190,12 @@ class CheckpointCompleter:
                 dtype=dtype,
                 device_map="cuda",
                 trust_remote_code=True,
+                local_files_only=self.local_only,
             )
         if base_id is not None:
             from peft import PeftModel  # noqa: PLC0415
 
-            model = PeftModel.from_pretrained(model, self.checkpoint)
+            model = PeftModel.from_pretrained(model, self.checkpoint, local_files_only=self.local_only)
         model.eval()
         self._model = model
 
@@ -224,9 +238,14 @@ class CheckpointCompleter:
                 pad_token_id=self._tokenizer.pad_token_id or self._tokenizer.eos_token_id,
             )
         new_ids = output[0, prompt_len:]
-        text = self._tokenizer.decode(new_ids, skip_special_tokens=False)
+        text = generated_text(self._tokenizer, new_ids.tolist(), self._model.generation_config.eos_token_id)
         content, calls = parse_generation(text)
         return ModelTurn(content=content, tool_calls=calls, tokens=int(new_ids.shape[-1]))
+
+    def hardware(self) -> str:
+        import torch  # noqa: PLC0415
+
+        return torch.cuda.get_device_name(self._model.device)
 
     def close(self) -> None:
         self._model = None
