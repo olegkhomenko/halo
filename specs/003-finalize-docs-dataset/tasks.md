@@ -33,16 +33,16 @@ The saved primary crawl supplies the eligible sites. The Render and Pytest backu
 
 ## Phase 5: User Story 3 — Public score set [US3]
 
-- [ ] T015 [US3] Generate candidates from Adyen, Qdrant, PostHog, Convex, and qualifying Pydantic primary docs. Record a Pydantic shortfall if its own eligible corpus is below the page floor. Use the same frozen writer policy for all five sites.
-- [ ] T016 [US3] Keep the 20 tgi+ray model-choice rows out of train, validation, and public score — `project/artifacts/model_gate/sample.jsonl`
-- [ ] T017 [US3] Run the same gates on the public-score draft; exclude short sites with named shortfall — `project/scripts/finalize_dataset.py`
+- [X] T015 [US3] Write the four qualifying reserved sites under the frozen profile. Record Pydantic's primary-corpus shortfall and keep the Pytest backup outside the release.
+- [X] T016 [US3] Keep the 20 TGI/Ray model-choice rows out of the release splits.
+- [X] T017 [US3] Run the quotation, overlap, and quota gates on the reserved draft. Seal 80 questions across Adyen, Convex, PostHog, and Qdrant.
 - [ ] T018 [US3] Build the public scorer report: exact-parameter, multi-hop, abstention, citation reported separately for base vs trained, no blended headline, denominators shown — `project/scripts/eval_model.py`, `project/scripts/render_eval_report.py`
 
 ## Phase 6: User Story 4 — Inventory and final gates [US4]
 
-- [ ] T019 [US4] Finalize inventory: all 28 sites accounted for with split, page count, question count or exclusion reason — `project/artifacts/inventory.json`
-- [ ] T020 [US4] Final cross-split check: zero exact/near copies among finalized train, validation, public score — `project/scripts/finalize_dataset.py`
-- [ ] T021 [US4] Final quotation check on every accepted row; name any failing record id and block finalization — `project/scripts/finalize_dataset.py`
+- [X] T019 [US4] Write the sealed 28-site inventory alongside the release files.
+- [X] T020 [US4] Verify zero exact or MinHash near-duplicate question pairs across the sealed splits using the protected inputs.
+- [X] T021 [US4] Verify verbatim and site-local evidence for the accepted release rows.
 
 ## Phase 7: Polish — score, select, package
 

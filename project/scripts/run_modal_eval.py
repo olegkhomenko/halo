@@ -52,11 +52,14 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--sft", action="store_true")
     parser.add_argument("--local-adapter", type=Path)
+    parser.add_argument("--parallel-validation", action="store_true")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("choose a new report path")
     if args.split == "test" and int(args.sft) + int(args.local_adapter is not None) != 1:
         parser.error("test requires exactly one nominated adapter")
+    if args.parallel_validation and args.split != "val":
+        parser.error("run the public comparison as paired runs on one H100")
     import modal  # noqa: PLC0415
 
     image = (
@@ -81,10 +84,15 @@ def main() -> int:
     app = modal.App("halo-frugal-compare")
     volume = modal.Volume.from_name("halo-frugal").with_mount_options(read_only=True)
     run = app.function(
-        image=image, gpu="H100", volumes={str(CACHE): volume}, timeout=3600, block_network=True, serialized=True,
+        image=image, gpu="H100", volumes={str(CACHE): volume}, timeout=3600,
+        block_network=True, serialized=True, include_source=False,
     )(score)
     with app.run():
-        result = run.remote(checkpoints, args.seed, args.split)
+        if args.parallel_validation:
+            jobs = [run.spawn({label: path}, args.seed, args.split) for label, path in checkpoints.items()]
+            result = [report for job in jobs for report in job.get()]
+        else:
+            result = run.remote(checkpoints, args.seed, args.split)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as handle:
         json.dump(result, handle, indent=2)

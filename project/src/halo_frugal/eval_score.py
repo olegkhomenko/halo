@@ -86,7 +86,6 @@ def score_record(
     point: dict[str, Any] = {
         "id": record["id"],
         "site": record["site"],
-        "site": record["site"],
         "question_type": question_type,
         "answer": answer,
         "cited_urls": citations,
