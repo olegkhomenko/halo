@@ -209,3 +209,31 @@ Audited why the 2026-12-07 GRPO run failed (0.0576 vs 0.0638 base; 38/50 steps d
 3. White Circle `UrllibTransport` had no retry on transient HTTP 429/5xx errors, and `grpo-qwen3-4b.yaml` ran only 1 prompt/step at `lr=1e-6` with `beta=0.0`.
 
 Aligned `grpo_env.py`, `rewards.py`, `eval_agent.py`, and `launch.py` (all 105 unit tests passing; live White Circle API verified: flags ungrounded answers and passes grounded `open_page` + `Sources:` trajectories). Added `project/configs/grpo-qwen3-4b-v2.yaml` (warm-started from merged Evidence SFT v2 step 50, `beta=0.02` KL anchor, `num_generations=8`, `lr=1e-5` cosine, 60 steps, White Circle on) and `project/scripts/merge_adapter_modal.py`.
+
+## 2026-12-09 GRPO v2b (SFT-v2 warm start + White Circle)
+
+Merged `evidence-sft/train-515f723d-v2/checkpoint-50` into `Qwen/Qwen3-4B-Instruct-2507` on Modal (`ap-t3UkRPvDJtdSe5F3Bi6QNW`) and synced to `hf://buckets/okkkk3/halo-runs/sft-v2-step50-merged`.
+
+First GRPO launch (`6b187aae6c8590431152a67d`) hit 62–100% invalid episodes at steps 1–11; root cause was White Circle returning rate-limit verdicts inside HTTP 200 bodies (`status: "failed"`, `note: "Rate limit exceeded"`). Cancelled early, added jittered exponential backoff for HTTP-200 rate limits in `rewards.py` (verified 8/8 concurrent live requests pass), set `rollout_temperature=1.0`, lowered `rollout_actor_budget=4`, and normalized whitespace/case in training required-fact matching.
+
+Relaunched GRPO v2b on 2x HF Jobs H200 (`vllm: 6b187d31126924c4c851a51a`, `trainer: 6b187d38126924c4c851a52a`, White Circle ON). Completed all 60 steps cleanly in 1,819s (960 rollouts, 145.1k tokens, vLLM auto-cancelled on completion):
+- Non-zero `grad_norm` steps: **54 / 60 (90%)** (vs 12/50 on Dec 7).
+- Mean `invalid_episode_frac`: **0.0385** (down from 0.62–1.00).
+- Training reward rose `0.439` (steps 1–20) -> `0.465` (steps 21–40) -> `0.470` (steps 41–60); citation rose `0.674 -> 0.797`; truncation dropped `0.056/0.072 -> 0.031`; White Circle flagged `0.003` in steps 21–40 and `0.000` in steps 41–60; final `kl = 0.00066`.
+
+Parallel validation seed 0 on all 91 frozen questions (`project/artifacts/eval/grpo-v2b-validation.json`, Modal `ap-kjrpevSXyn1vpyieztnmKG`):
+
+| Model (91 val Qs) | Sel3 Mean | All-5 Mean | Exact (35) | Multi-Hop (27) | Abst (8) | Cite (83) | Troubl (21) | Tokens | Calls | TLim | Time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base | 0.0638 | 0.0807 | 0.0000 | 0.1914 | 0.0000 | 0.1325 | 0.0794 | 13,768 | 166 | 1 | 420.6 |
+| **Evidence SFT v2 (step 50)** | **0.3118** | **0.3473** | **0.1143** | **0.3210** | **0.5000** | **0.6265** | **0.1746** | 14,288 | 262 | 5 | 760.3 |
+| GRPO v2b (step 20) | 0.2585 | 0.3137 | 0.0857 | 0.3148 | 0.3750 | 0.6185 | 0.1746 | 14,932 | 278 | 9 | 760.9 |
+| GRPO v2b (step 40) | 0.2585 | 0.3137 | 0.0857 | 0.3148 | 0.3750 | 0.6185 | 0.1746 | 15,091 | 279 | 9 | 780.4 |
+| GRPO v2b (step 60) | 0.2449 | 0.3043 | 0.0571 | 0.3025 | 0.3750 | 0.6124 | 0.1746 | 15,056 | 280 | 9 | 1345.6 |
+
+Diagnosis of why GRPO v2b improved evidence retrieval (`obs_gold` 60 -> 61/83, `supported_src` 59 -> 60/83, `false_abs` 4 -> 1) yet slipped below SFT-v2 step 50 on `Sel3` and efficiency (`offset` calls 35 -> 51, `turn_limit` 5 -> 9, tool calls 262 -> 279):
+1. `OUTPUT_TOKEN_BUDGET = 256` sat above the p90 rollout length (~177–207 tokens), so the token penalty never fired.
+2. `frugality_score` returned `0.0` whenever `correctness < 1.0` (~60% of rollouts), giving zero cost for extra `open_page(offset=...)` calls while citation offered `+0.25` upside, encouraging over-scrolling.
+3. `turn_overflow_penalty` was `0.0`, so hitting `turn_limit` paid the same `0.0` as a missed answer instead of an explicit overflow penalty.
+
+Current best validated checkpoint remains **Evidence SFT v2 (`train-515f723d-v2/checkpoint-50`, Sel3 0.3118 / All-5 0.3473)**. Next options: (a) GRPO v3 with active efficiency shaping (lower token threshold, continuous call/overflow penalty, abstention preservation) to beat SFT-v2 on both accuracy and tool/token cost, or (b) expand training data on open-licensed docs before GRPO v3 and Step 4.
