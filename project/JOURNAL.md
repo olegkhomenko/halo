@@ -150,3 +150,32 @@ Three `crawl_matrix.py --page-limit 40` runs (logs `/tmp/halo-crawl-missing.log`
 - pydantic primary kept 5 pages (Firecrawl map on docs.pydantic.dev returns ~5 links even from `/latest/`), so the slot now has `backup_url: https://docs.pytest.org/en/stable/`; the backup kept 40 pages and is active. The python-tooling test site is pytest docs.
 - flyio primary kept 18, backups render.com/docs (0) and vercel.com/docs (4) both under the 30-page minimum, so flyio stays uncollected. It is a validation site only; the headline test split does not need it.
 - `project/sites.json` changed: pydantic `root_url` -> `https://docs.pydantic.dev/latest/`, backups added for pydantic and flyio.
+
+## 2026-12-08 finalization and reserved baseline
+
+Sealed the documentation release across train (160 rows, 8 sites), validation (91 rows: sglang, lemon-squeezy, revenuecat, ruff, turso), and reserved test (80 rows: adyen, convex, posthog, qdrant). Base model pinned to `Qwen/Qwen3-4B-Instruct-2507` (`cdbee75f17c01a7cc42f958dc650907174af0554`).
+
+Validation seed 0 (`project/artifacts/eval/finalization-validation.json`, Modal `ap-xLrsh4MrhFeUwTotgvcC7j`) selected the 8-site SFT adapter (selection mean 0.0692 vs base 0.0638 and GRPO 0.0576). Three paired H100 runs on the 80 reserved questions (`project/artifacts/eval/finalization-reserved.json`) showed exact-parameter rose from 0% to 7.14% (2/28) and mean generated tokens fell 22% (12,980 -> 10,111), while supported citations fell from 12.5% to 0%, multi-hop fell (16.0% -> 13.9%), troubleshooting fell (27.5% -> 12.5%), and tool calls and runtime increased.
+
+Audit found the root cause in `sft_warmup.jsonl`: only 22 of 144 answerable training traces showed all supporting quotes, and zero final answers ended with the requested `Sources:` line.
+
+## 2026-12-09 evidence SFT run 1
+
+Rebuilt 101 evidence-grounded training conversations (`project/scripts/prepare_evidence_sft.py`: 85 answerable with visible quotes + explicit `Sources:` URLs, 16 abstentions; 59 dropped: 46 `source_passage_missing_quote`, 13 `source_not_in_search`). Trained a 100-step LoRA adapter on 1x Modal H100 (`ap-hoyRIF0DX7XZVjoe8qI7wI`, `/mnt/halo/halo-frugal/evidence-sft/train-18cf9d97-r3/checkpoint-100`, 381.3s, final `train_loss` 0.07844, epoch 7.73).
+
+Validation seed 0 on all 91 questions (`project/artifacts/eval/evidence-sft-validation.json`, Modal `ap-ALqCKVPdFoi1Nh5xa0eWSN`):
+
+| Metric (91 val Qs) | Base | Old SFT | Evidence SFT Run 1 |
+|---|---:|---:|---:|
+| Selection mean | 0.0638 | 0.0692 | 0.2338 |
+| Exact parameter (35) | 0.0000 | 0.0286 | 0.0857 |
+| Multi-hop (27) | 0.1914 | 0.1790 | 0.2407 |
+| Abstention (8) | 0.0000 | 0.0000 | 0.3750 |
+| Supported citation (83) | 0.1205 | 0.0000 | 0.5964 |
+| Troubleshooting (21) | 0.0794 | 0.0635 | 0.1270 |
+| Generated tokens | 13,795 | 11,684 | 12,661 |
+| Tool calls | 165 | 231 | 223 |
+| Malformed calls | 3 | 0 | 0 |
+| Wall time (s) | 432.0 | 589.9 | 636.7 |
+
+Evidence SFT Run 1 beat both base and old SFT on all five quality metrics while cutting generated tokens 8.2% vs base and eliminating malformed calls. Remaining gaps: 59/160 training rows dropped, 7.73 epochs caused overfitting (6 `turn_limit` hits vs 1 for base), and tool calls remain higher than base. Next: Evidence SFT v2 (recover dropped traces via `open_page` offsets and focused queries, tune steps/LR to avoid overfitting).
