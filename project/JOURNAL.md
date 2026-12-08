@@ -179,3 +179,24 @@ Validation seed 0 on all 91 questions (`project/artifacts/eval/evidence-sft-vali
 | Wall time (s) | 432.0 | 589.9 | 636.7 |
 
 Evidence SFT Run 1 beat both base and old SFT on all five quality metrics while cutting generated tokens 8.2% vs base and eliminating malformed calls. Remaining gaps: 59/160 training rows dropped, 7.73 epochs caused overfitting (6 `turn_limit` hits vs 1 for base), and tool calls remain higher than base. Next: Evidence SFT v2 (recover dropped traces via `open_page` offsets and focused queries, tune steps/LR to avoid overfitting).
+
+## 2026-12-09 evidence SFT v2 (parallel open, offset scroll, verified abstention)
+
+Upgraded `project/scripts/prepare_evidence_sft.py` to recover 50 previously dropped training conversations (**101 -> 151 of 160**: 56/56 exact, 40/40 troubleshooting, 39/48 multi-hop, 16/16 abstention; 0 dropped for missing quotes, 9 remaining `source_not_in_search`). Changes: parallel `open_page` on turn 2 for multi-hop, `open_page(..., offset=...)` scrolling when the default window misses a quote, clause follow-up `search_docs`, and opening a plausible same-site page before abstaining (13/16 abstentions). Max sequence length verified at 3,824 tokens (<= 4,096) with 0 mask mismatches.
+
+Trained 100 steps on 1x Modal H100 (`ap-dpjVWNgTrVjEd2EgJkl1UB`, 459s) using `project/configs/sft-qwen3-4b-evidence-v2.yaml` (cosine LR 1e-4, 5-step warmup, checkpoints 25/50/75/100 saved under `/mnt/halo/halo-frugal/evidence-sft/train-515f723d-v2`).
+
+Parallel validation seed 0 on all 91 frozen questions (`project/artifacts/eval/evidence-sft-v2-validation.json`, Modal `ap-XUN3kwWD4UgEC1fm5EGsTE`):
+
+| Model (91 val Qs) | Sel3 Mean | All-5 Mean | Exact (35) | Multi-Hop (27) | Abst (8) | Cite (83) | Troubl (21) | Tokens | Calls | TLim | Time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base | 0.0638 | 0.0807 | 0.0000 | 0.1914 | 0.0000 | 0.1325 | 0.0794 | 13,768 | 166 | 1 | 420.6 |
+| Evidence SFT Run 1 (step 100) | 0.2338 | 0.2850 | 0.0857 | 0.2407 | 0.3750 | 0.5964 | 0.1270 | 12,661 | 223 | 6 | 636.7 |
+| **Evidence SFT v2 (step 50)** | **0.3118** | **0.3473** | **0.1143** | **0.3210** | **0.5000** | **0.6265** | **0.1746** | 14,288 | 262 | 5 | 760.3 |
+| Evidence SFT v2 (step 75) | 0.3138 | 0.3366 | 0.1143 | 0.3272 | 0.5000 | 0.6145 | 0.1270 | 13,605 | 246 | 6 | 754.0 |
+| Evidence SFT v2 (step 100) | 0.2714 | 0.3194 | 0.1429 | 0.2963 | 0.3750 | 0.6084 | 0.1746 | 14,844 | 281 | 12 | 793.2 |
+
+Key takeaways:
+- `checkpoint-50` (~2.7 epochs) is the best overall checkpoint (**4.9x base Sel3**, **4.3x base All-5**, beating Run 1 on every single metric with 0 malformed calls and 60/83 observed gold quotes).
+- Step 100 confirms late-stage overfitting: `offset` calls jump 35 -> 66 and `turn_limit` doubles 5 -> 12, dropping Sel3 from 0.3138 to 0.2714.
+- All 5 remaining `turn_limit` failures at step 50 come from scrolling a second time on turn 4 instead of answering/abstaining, and total tool calls (262) are still above base (166). Next high-leverage step: aligned Halo Environmental GRPO + White Circle starting from `checkpoint-50` to cut redundant calls/tokens, eliminate turn-4 over-scrolling, and push quality higher.
