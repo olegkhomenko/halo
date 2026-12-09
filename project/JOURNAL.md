@@ -426,4 +426,10 @@ Key highlights:
   - `Citation Precision`: `12.96% -> 55.03%` (48-49/72 supported vs 9-10/72 Base, 4.25x)
   - `Troubleshooting`: `25.83% -> 49.17%` (1.90x Base)
 - **Strict Pareto-dominant efficiency:** **fewer generated tokens than Base (`12,601` vs `12,918`)**, **faster wall-clock time than Base (`423.6s` vs `433.3s`)**, **0 malformed calls** (vs `3.7` Base), **0/80 turn-limit overflows across all 3 seeds**, and **5.31x fewer tokens per supported answer (`261` vs `1,387`)**.
-- Step 4 complete; awaiting user confirmation for Step 5 (open HuggingFace model & dataset publishing, `run.command` end-to-end verification, interactive Lovable/HF Space writeup, `submission.yaml`/`SUBMISSION.md`, trajectory scrubbing, and public fork push).
+- Step 4 complete; starting Step 5 deliverables.
+
+## 2026-12-09 (Session 16 — Interactive Public Writeup & Slide Deck)
+
+- Created self-contained dual-mode HTML public writeup and 9-slide presentation deck at `project/writeup/index.html` (65 KB, zero external JS/CSS dependencies) ready for direct browser review and Lovable publishing.
+- Includes Report / Slides toggle with keyboard navigation, inline SVG validation progression chart, full ablation ladder, locked 3-seed `test.jsonl` table, 113-row zero-Kimi Mistral open-licensed holdout results, live White Circle safety + dual blind semantic judge + GSM8K non-regression audits, interactive 4-tab verbatim Base vs `grpo-v5-step75-merged` test trajectory explorer, required `Platforms used` partner breakdown, open-source license inventory, and measured trade-offs.
+- Next: user reviews writeup and deploys to Lovable; then proceed to Step 5.1 (public HF model & open-licensed dataset repos) and Step 5.2 (verified zero-token `run.command` + updating writeup links).

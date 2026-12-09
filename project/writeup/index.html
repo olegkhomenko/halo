@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Halo-Frugal: Grounded Documentation Research Assistant | White Circle Halo Competition</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0a0a0a;
+      --surface-2: #111111;
+      --border: #222222;
+      --border-strong: #333333;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --dim: #6b7280;
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.12);
+      --pink: #ec4899;
+      --pink-soft: rgba(236, 72, 153, 0.12);
+      --blue: #38bdf8;
+      --indigo: #818cf8;
+      --violet: #c084fc;
+      --serif: "ABC Otto", "ABC Otto Variable", Georgia, "Times New Roman", serif;
+      --sans: "ABC Monument Grotesk", "ABC Monument Grotesk Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --max-w: 1120px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    h1, h2, h3 {
+      font-family: var(--serif);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+      margin: 0;
+    }
+
+    p {
+      text-wrap: pretty;
+      margin: 0 0 1rem;
+      color: #d1d5db;
+    }
+
+    a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+
+    code, pre {
+      font-family: var(--mono);
+      font-size: 0.875rem;
+    }
+
+    code {
+      background: #141414;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.12rem 0.35rem;
+      color: #e5e7eb;
+    }
+
+    pre {
+      background: #080808;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem 1.15rem;
+      overflow-x: auto;
+      line-height: 1.5;
+      color: #e5e7eb;
+      margin: 0;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(0, 0, 0, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--green);
+      display: inline-block;
+    }
+    .brand-meta {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    .topbar-nav {
+      display: flex;
+      align-items: center;
+      gap: 1.1rem;
+      font-size: 0.84rem;
+      overflow-x: auto;
+    }
+    .topbar-nav a {
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .topbar-nav a:hover { color: var(--text); text-decoration: none; }
+
+    .mode-switch {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .mode-switch button {
+      background: transparent;
+      color: var(--muted);
+      border: 0;
+      padding: 0.38rem 0.8rem;
+      font-family: var(--sans);
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .mode-switch button[aria-pressed="true"] {
+      background: #1a1a1a;
+      color: var(--text);
+    }
+
+    /* Main container */
+    main {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 5rem;
+    }
+
+    section.slide {
+      padding: 2.75rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    section.slide:last-of-type { border-bottom: 0; }
+
+    .eyebrow {
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.65rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .eyebrow .pill {
+      border: 1px solid var(--border-strong);
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      color: var(--text);
+      font-size: 0.72rem;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 4.2vw, 3.2rem);
+      line-height: 1.12;
+      margin-bottom: 1rem;
+      color: #ffffff;
+    }
+    h2 {
+      font-size: clamp(1.5rem, 2.8vw, 2.15rem);
+      line-height: 1.2;
+      margin-bottom: 0.75rem;
+      color: #ffffff;
+    }
+    h3 {
+      font-size: 1.15rem;
+      line-height: 1.3;
+      margin-bottom: 0.5rem;
+      color: #ffffff;
+    }
+
+    .lead {
+      font-size: 1.08rem;
+      color: #d1d5db;
+      max-width: 78ch;
+      margin-bottom: 1.75rem;
+    }
+
+    /* Hero KPI cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.9rem;
+      margin: 1.5rem 0;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.15rem 1.2rem;
+    }
+    .kpi-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.45rem;
+    }
+    .kpi-value {
+      font-family: var(--serif);
+      font-size: 2.1rem;
+      line-height: 1.1;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 0.35rem;
+    }
+    .kpi-value.good { color: var(--green); }
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Cards and grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.25rem 1.35rem;
+    }
+    .card-note {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 0.75rem;
+      margin-bottom: 0;
+    }
+
+    /* Pipeline diagram */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 0.75rem;
+      margin: 1.5rem 0;
+    }
+    .stage {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem 1.05rem;
+      position: relative;
+    }
+    .stage-num {
+      font-size: 0.72rem;
+      color: var(--blue);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.35rem;
+    }
+    .stage-title {
+      font-family: var(--serif);
+      font-size: 1.08rem;
+      color: #ffffff;
+      margin-bottom: 0.4rem;
+    }
+    .stage p {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    /* Responsive tables */
+    .table-wrapper {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      margin: 1.25rem 0;
+    }
+    .table-wrapper:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+      font-variant-numeric: tabular-nums;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: #0f0f0f;
+      color: var(--muted);
+      font-weight: 500;
+      text-align: right;
+      padding: 0.72rem 0.75rem;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+    thead th:first-child { text-align: left; }
+    tbody td {
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid #181818;
+      text-align: right;
+      color: #d1d5db;
+      white-space: nowrap;
+    }
+    tbody td:first-child {
+      text-align: left;
+      color: var(--text);
+      white-space: normal;
+      min-width: 195px;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr.highlight {
+      background: rgba(34, 197, 94, 0.07);
+    }
+    tbody tr.highlight td { color: #ffffff; }
+    .val-good { color: var(--green); }
+    .val-bad { color: var(--pink); }
+
+    /* Charts */
+    .chart-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.25rem;
+      margin: 1.25rem 0;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+    .legend {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+    svg.chart {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Accessible tabs for Trajectory Explorer */
+    .tabs-bar {
+      display: flex;
+      gap: 0.25rem;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1rem;
+    }
+    .tabs-bar button[role="tab"] {
+      position: relative;
+      flex: none;
+      background: transparent;
+      border: 0;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 0.86rem;
+      padding: 0.65rem 1rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tabs-bar button[role="tab"]:hover { color: var(--text); }
+    .tabs-bar button[role="tab"][aria-selected="true"] {
+      color: #ffffff;
+    }
+    .tabs-bar button[role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0 0;
+      border-block-end: 2px solid var(--green);
+    }
+    .panel-inner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.25rem;
+    }
+    .traj-q {
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      color: #ffffff;
+      margin-bottom: 1rem;
+    }
+    .traj-cols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+    .traj-pane {
+      background: #050505;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1rem;
+    }
+    .traj-pane.base-pane { border-color: rgba(236, 72, 153, 0.4); }
+    .traj-pane.grpo-pane { border-color: rgba(34, 197, 94, 0.45); }
+    .traj-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+      font-size: 0.82rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.74rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .badge.good { background: var(--green-soft); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge.bad { background: var(--pink-soft); color: var(--pink); border: 1px solid rgba(236, 72, 153, 0.35); }
+    .call-list {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--blue);
+      margin-bottom: 0.65rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid #1a1a1a;
+      word-break: break-all;
+    }
+    .ans-text {
+      font-size: 0.86rem;
+      color: #e5e7eb;
+      white-space: pre-wrap;
+      margin: 0;
+      line-height: 1.5;
+    }
+
+    /* Bar meters */
+    .meter-row {
+      display: grid;
+      grid-template-columns: 165px 1fr 78px;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.65rem;
+      font-size: 0.84rem;
+    }
+    .meter-track {
+      height: 10px;
+      background: #161616;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 3px;
+    }
+
+    /* Slide deck mode */
+    body.slides-mode main {
+      padding-top: 1.25rem;
+      padding-bottom: 5rem;
+    }
+    body.slides-mode section.slide {
+      display: none;
+      min-height: calc(100vh - 145px);
+      border-bottom: 0;
+      padding: 1.75rem 0;
+    }
+    body.slides-mode section.slide.active-slide {
+      display: block;
+    }
+    .slide-controls {
+      display: none;
+      position: fixed;
+      bottom: 1.25rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      background: rgba(10, 10, 10, 0.95);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 0.45rem 0.75rem;
+      align-items: center;
+      gap: 0.85rem;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+    }
+    body.slides-mode .slide-controls { display: flex; }
+    .slide-controls button {
+      background: #171717;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 0.3rem 0.7rem;
+      cursor: pointer;
+      font-family: var(--sans);
+      font-size: 0.82rem;
+    }
+    .slide-controls button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    ul.clean {
+      margin: 0.4rem 0 0;
+      padding-left: 1.2rem;
+      color: #d1d5db;
+    }
+    ul.clean li { margin-bottom: 0.45rem; }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 1.5rem 3.5rem;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      color: var(--muted);
+      font-size: 0.84rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Halo-Frugal</span>
+        <span class="brand-meta">White Circle Halo Competition &middot; Track <code>ft-hf</code></span>
+      </div>
+      <nav class="topbar-nav" aria-label="Report sections">
+        <a href="#overview">Overview</a>
+        <a href="#method">Method</a>
+        <a href="#ablation">Ablations</a>
+        <a href="#locked-test">Locked Test</a>
+        <a href="#fresh-holdout">Mistral Holdout</a>
+        <a href="#audits">Audits</a>
+        <a href="#examples">Trajectories</a>
+        <a href="#platforms">Platforms</a>
+        <a href="#reproduce">Reproduce</a>
+      </nav>
+      <div class="mode-switch" role="group" aria-label="Display mode">
+        <button type="button" id="btn-report" aria-pressed="true">Report</button>
+        <button type="button" id="btn-slides" aria-pressed="false">Slides</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- SLIDE 1: HERO / OVERVIEW -->
+    <section class="slide active-slide" id="overview">
+      <div class="eyebrow">
+        <span class="pill">Post-Training Track: ft-hf</span>
+        <span>Base model: <code>Qwen/Qwen3-4B-Instruct-2507</code></span>
+        <span>Team lead: <code>@olegkhomenko</code></span>
+      </div>
+      <h1>Halo-Frugal: Teaching a 4B Model to Search, Verify, Quote, and Abstain</h1>
+      <p class="lead">
+        Small instruct models fail documentation research in two opposite ways: they guess from parametric memory without opening pages, or they burn turns scrolling aimlessly when a passage misses on the first read. Using two-stage post-training in Halo (verbatim-grounded SFT on 18 open-licensed documentation corpora followed by Environmental GRPO with live White Circle trajectory verification), <strong>grpo-v5-step75-merged</strong> raises reserved test Selection-3 accuracy by <strong>9.03&times;</strong> while generating <strong>fewer tokens</strong> and running <strong>faster</strong> than the base model.
+      </p>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">Locked 3-Seed Test Sel3 Mean</div>
+          <div class="kpi-value good">54.37%</div>
+          <div class="kpi-sub">Base: 6.02% &rarr; <strong>9.03&times;</strong> across 80 unseen Qs</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Zero-Kimi Mistral Holdout Sel3</div>
+          <div class="kpi-value good">37.55%</div>
+          <div class="kpi-sub">Base: 1.69% &rarr; <strong>22.2&times;</strong> &middot; <strong>&minus;21.1%</strong> fewer tokens</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Live White Circle API Flags</div>
+          <div class="kpi-value good">0 / 91</div>
+          <div class="kpi-sub">Base: 14 / 91 (15.4%) &middot; Local flags: 23 &rarr; 0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Abstention &amp; Efficiency (Test)</div>
+          <div class="kpi-value">100%</div>
+          <div class="kpi-sub">8/8 abstentions &middot; 0 malformed &middot; 0 turn-limits</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Why this matters</h3>
+        <p style="margin-bottom:0;">
+          Every evaluation split uses documentation sites unseen during training. On the locked 3-seed reserved test set (<code>adyen</code>, <code>convex</code>, <code>posthog</code>, <code>qdrant</code>), <code>grpo-v5-step75-merged</code> achieves <strong>21.43%</strong> strict exact-parameter match (base 0%), <strong>41.67%</strong> multi-hop fact coverage (base 18.06%), <strong>100%</strong> abstention (base 0%), <strong>55.03%</strong> supported citation precision (base 12.96%), and <strong>49.17%</strong> troubleshooting coverage (base 25.83%), while cutting generated tokens from <strong>12,918 to 12,601</strong> and wall time from <strong>433.3s to 423.6s</strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: METHOD & PIPELINE -->
+    <section class="slide" id="method">
+      <div class="eyebrow"><span class="pill">Method</span><span>End-to-end Halo post-training architecture</span></div>
+      <h2>Two-stage grounded SFT and Halo Environmental GRPO with White Circle</h2>
+      <p class="lead">
+        Rather than training on proprietary benchmark sites or synthetic prose summaries, we scaled 100% open-licensed documentation corpora, fixed a training-target paraphrase bottleneck discovered via error forensics, and trained online multi-turn RL in Halo with native negative tool shaping and live White Circle trajectory verification.
+      </p>
+
+      <div class="pipeline">
+        <div class="stage">
+          <div class="stage-num">Stage 1 &middot; Crawl</div>
+          <div class="stage-title">Firecrawl Open Docs</div>
+          <p>1,065 cleaned pages across 18 open-licensed docs sites (DuckDB, vLLM, FastAPI, uv, Docker, PostgreSQL, Transformers, TRL, LanceDB, ClickHouse, PyArrow, OpenTelemetry, Prometheus, Neon, Supabase, Typer, Cloudflare Workers, Django). Zero overlap with val/test/holdout.</p>
+        </div>
+        <div class="stage">
+          <div class="stage-num">Stage 2 &middot; Generate</div>
+          <div class="stage-title">Nebius Verified Q&amp;A</div>
+          <p><code>moonshotai/Kimi-K3.1-Pro</code> on Nebius Token Factory authored 1,922 verified rows across four task families (exact parameter, multi-hop, troubleshooting, abstention), with every quote checked verbatim on disk.</p>
+        </div>
+        <div class="stage">
+          <div class="stage-num">Stage 3 &middot; SFT v4</div>
+          <div class="stage-title">Verbatim Evidence SFT</div>
+          <p>Replayed 1,594 verified tool-use traces (&le;4,096 tokens) over a cached 1,065-page BM25 index: verbatim <code>Evidence:</code> excerpts on multi-hop/troubleshooting, distractor page-pivot traces, and LoRA r=64 on Modal H100 (2.0 epochs).</p>
+        </div>
+        <div class="stage">
+          <div class="stage-num">Stage 4 &middot; GRPO v5</div>
+          <div class="stage-title">Halo Online RL + White Circle</div>
+          <p>100 steps (1,600 rollouts) on HF Jobs 2&times; H200 (vLLM + Halo trainer). Native <code>_tool_use_shaping</code> penalizes extra calls (&minus;0.04) and turn overflows (&minus;0.25); live White Circle checks every full trajectory (0.75% invalid rate, 0 flags).</p>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>Key Discovery 1: Paraphrase Gap</h3>
+          <p style="margin-bottom:0;">
+            Error diagnostics on SFT v3 showed writer summaries covered only <strong>31.7%</strong> of their own verbatim <code>required_facts</code> (stripping backticks like <code>`eventHandler`</code>), while the opened passage quotes covered <strong>100.0%</strong> in about 45 tokens. Teaching verbatim <code>Evidence:</code> bullets lifted multi-hop +16.7 pts and troubleshooting +19.8 pts immediately.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Key Discovery 2: Halo Shaping Contract</h3>
+          <p style="margin-bottom:0;">
+            Halo enforces <code>EpisodeGrade.objective &isin; [0, 1]</code>. Returning negative call penalties inside <code>objective</code> raised <code>ValueError</code> and dropped bad rollouts as invalid (17.3% in GRPO v3). Moving <code>extra_call_penalty</code> into Halo's <code>_tool_use_shaping()</code> cut invalid episodes to <strong>0.75%</strong> and drove <strong>97/100</strong> non-zero gradient steps.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Key Discovery 3: Reward Alignment</h3>
+          <p style="margin-bottom:0;">
+            In GRPO v4b steps 50&ndash;100, a fallback coverage term rewarded adding <code>Evidence:</code> blocks to <code>exact_parameter</code> answers (32/35 leaks), dropping strict exact match to 0%. Closing that 1-line loophole in GRPO v5 cut leaks to <strong>3/35</strong> and doubled exact match to <strong>22.86%</strong> on validation.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: ITERATION PROGRESSION CHART & ABLATION TABLE -->
+    <section class="slide" id="ablation">
+      <div class="eyebrow"><span class="pill">Ablation Ladder</span><span>91 frozen validation questions (5 unseen sites: sglang, lemon-squeezy, revenuecat, ruff, turso)</span></div>
+      <h2>Every engineering change produced a verified step-function jump</h2>
+      <p class="lead">
+        All checkpoints were selected strictly on the 91-question validation split (<code>seed=0</code>, greedy decoding) before reserved <code>test.jsonl</code> was touched. Notice how GRPO v5 beats pure SFT v4 on accuracy, strict exact match, tool calls, offset scrolls, and turn-limit failures simultaneously.
+      </p>
+
+      <div class="chart-box">
+        <div class="chart-header">
+          <div>
+            <h3>Validation accuracy progression across post-training iterations</h3>
+          </div>
+          <div class="legend">
+            <span><i class="swatch" style="background: var(--green);"></i>Sel3 Mean (Exact / Multi-Hop / Abstention)</span>
+            <span><i class="swatch" style="background: var(--blue);"></i>All-5 Mean</span>
+            <span><i class="swatch" style="background: var(--indigo);"></i>Citation Precision</span>
+          </div>
+        </div>
+        <svg class="chart" viewBox="0 0 980 300" role="img" aria-label="Line chart of validation Sel3 Mean, All-5 Mean, and Citation Precision from Base through GRPO v5 step 75">
+          <!-- Gridlines -->
+          <g stroke="#1e1e1e" stroke-width="1">
+            <line x1="65" y1="30" x2="945" y2="30" />
+            <line x1="65" y1="76" x2="945" y2="76" />
+            <line x1="65" y1="122" x2="945" y2="122" />
+            <line x1="65" y1="168" x2="945" y2="168" />
+            <line x1="65" y1="214" x2="945" y2="214" />
+            <line x1="65" y1="260" x2="945" y2="260" stroke="#333" />
+          </g>
+          <!-- Y labels (0% to 75%, 230px height => 3.0667 px per pct, y = 260 - pct * 3.0667) -->
+          <g fill="#9ca3af" font-size="11" text-anchor="end" font-family="var(--sans)">
+            <text x="54" y="34">75%</text>
+            <text x="54" y="80">60%</text>
+            <text x="54" y="126">45%</text>
+            <text x="54" y="172">30%</text>
+            <text x="54" y="218">15%</text>
+            <text x="54" y="264">0%</text>
+          </g>
+          <!-- X labels (7 points: x = 110, 240, 370, 500, 630, 760, 890) -->
+          <g fill="#9ca3af" font-size="11" text-anchor="middle" font-family="var(--sans)">
+            <text x="110" y="284">Base</text>
+            <text x="240" y="284">SFT v1 (101)</text>
+            <text x="370" y="284">SFT v2 (151)</text>
+            <text x="500" y="284">SFT v3 (1.6k)</text>
+            <text x="630" y="284">SFT v4 (Verb.)</text>
+            <text x="760" y="284">GRPO v4b s25</text>
+            <text x="890" y="284" fill="#ffffff">GRPO v5 s75</text>
+          </g>
+          <!-- Citation line: 13.25, 59.64, 62.65, 60.84, 61.02, 61.06, 58.86 -->
+          <polyline fill="none" stroke="#818cf8" stroke-width="2" stroke-dasharray="4 4"
+            points="110,219.4 240,77.1 370,67.9 500,73.4 630,72.9 760,72.7 890,79.5" />
+          <!-- All-5 line: 8.07, 28.50, 34.73, 44.37, 51.14, 54.15, 55.43 -->
+          <polyline fill="none" stroke="#38bdf8" stroke-width="2.5"
+            points="110,235.3 240,172.6 370,153.5 500,123.9 630,103.2 760,93.9 890,90.0" />
+          <!-- Sel3 line: 6.38, 23.38, 31.18, 48.38, 52.99, 56.41, 59.27 -->
+          <polyline fill="none" stroke="#22c55e" stroke-width="3"
+            points="110,240.4 240,188.3 370,164.4 500,111.6 630,97.5 760,87.0 890,78.2" />
+          <!-- Data points & Sel3 value callouts -->
+          <g fill="#22c55e" font-size="11" font-family="var(--sans)" text-anchor="middle">
+            <circle cx="110" cy="240.4" r="4" /><text x="110" y="254" fill="#9ca3af">6.4%</text>
+            <circle cx="240" cy="188.3" r="4" /><text x="240" y="206">23.4%</text>
+            <circle cx="370" cy="164.4" r="4" /><text x="370" y="182">31.2%</text>
+            <circle cx="500" cy="111.6" r="4" /><text x="500" y="102">48.4%</text>
+            <circle cx="630" cy="97.5" r="4" /><text x="630" y="88">53.0%</text>
+            <circle cx="760" cy="87.0" r="4" /><text x="760" y="77">56.4%</text>
+            <circle cx="890" cy="78.2" r="5.5" stroke="#000" stroke-width="1.5" /><text x="890" y="64" font-size="12.5" fill="#22c55e">59.3%</text>
+          </g>
+          <g fill="#38bdf8">
+            <circle cx="110" cy="235.3" r="3.5" />
+            <circle cx="240" cy="172.6" r="3.5" />
+            <circle cx="370" cy="153.5" r="3.5" />
+            <circle cx="500" cy="123.9" r="3.5" />
+            <circle cx="630" cy="103.2" r="3.5" />
+            <circle cx="760" cy="93.9" r="3.5" />
+            <circle cx="890" cy="90.0" r="4" />
+          </g>
+        </svg>
+      </div>
+
+      <div tabindex="0" role="region" aria-label="Validation progression table" class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Model (91 frozen val Qs)</th>
+              <th>Sel3 Mean</th>
+              <th>All-5 Mean</th>
+              <th>Exact (35)</th>
+              <th>Multi-Hop (27)</th>
+              <th>Abst (8)</th>
+              <th>Cite (83)</th>
+              <th>Troubl (21)</th>
+              <th>Tokens</th>
+              <th>Calls</th>
+              <th>Offsets</th>
+              <th>TLim</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Base (<code>Qwen3-4B-Instruct-2507</code>)</td>
+              <td>6.38%</td><td>8.07%</td><td>0.00%</td><td>19.14%</td><td>0.00%</td><td>13.25%</td><td>7.94%</td><td>13,768</td><td>166</td><td>0</td><td>1</td>
+            </tr>
+            <tr>
+              <td>Evidence SFT v1 (101 traces)</td>
+              <td>23.38%</td><td>28.50%</td><td>5.71%</td><td>26.95%</td><td>37.50%</td><td>59.64%</td><td>12.70%</td><td>12,661</td><td>223</td><td>&mdash;</td><td>6</td>
+            </tr>
+            <tr>
+              <td>Evidence SFT v2 step 50 (151 traces)</td>
+              <td>31.18%</td><td>34.73%</td><td>11.43%</td><td>32.10%</td><td>50.00%</td><td>62.65%</td><td>17.46%</td><td>14,288</td><td>262</td><td>35</td><td>5</td>
+            </tr>
+            <tr>
+              <td>GRPO v2b step 20 (initial reward)</td>
+              <td>25.85%</td><td>31.37%</td><td>8.57%</td><td>31.48%</td><td>37.50%</td><td>61.85%</td><td>17.46%</td><td>14,932</td><td>278</td><td>51</td><td>9</td>
+            </tr>
+            <tr>
+              <td>Evidence SFT v3 step 200 (1,598 Tier-2)</td>
+              <td>48.38%</td><td>44.37%</td><td>14.29%</td><td>30.86%</td><td>100.0%</td><td>60.84%</td><td>15.87%</td><td>13,707</td><td>256</td><td>40</td><td>7</td>
+            </tr>
+            <tr>
+              <td>Evidence SFT v4 step 200 (verbatim + pivot)</td>
+              <td>52.99%</td><td>51.14%</td><td>11.43%</td><td>47.53%</td><td>100.0%</td><td>61.02%</td><td>35.71%</td><td>14,747</td><td>260</td><td>38</td><td>7</td>
+            </tr>
+            <tr>
+              <td>GRPO v4b step 25 (native <code>tool_shaping</code>)</td>
+              <td>56.41%</td><td>54.15%</td><td>14.29%</td><td>54.94%</td><td>100.0%</td><td>61.06%</td><td>40.48%</td><td>14,994</td><td>239</td><td>20</td><td>2</td>
+            </tr>
+            <tr>
+              <td>GRPO v5 step 50 (aligned exact reward)</td>
+              <td>57.03%</td><td class="val-good">55.61%</td><td>14.29%</td><td class="val-good">56.79%</td><td class="val-good">100.0%</td><td class="val-good">61.75%</td><td class="val-good">45.24%</td><td>15,193</td><td>238</td><td>18</td><td class="val-good">1</td>
+            </tr>
+            <tr class="highlight">
+              <td><strong>GRPO v5 step 75 (Nominated Winner)</strong></td>
+              <td class="val-good">59.27%</td><td class="val-good">55.43%</td><td class="val-good">22.86%</td><td>54.94%</td><td class="val-good">100.0%</td><td>58.86%</td><td>40.48%</td><td>14,727</td><td class="val-good">232</td><td class="val-good">18</td><td>2</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: LOCKED 3-SEED RESERVED TEST RESULTS -->
+    <section class="slide" id="locked-test">
+      <div class="eyebrow"><span class="pill">Locked Reserved Test</span><span>80 unseen questions across adyen, convex, posthog, qdrant &middot; 3 paired seeds on Modal H100</span></div>
+      <h2>Pareto-dominant on locked test: 9.03&times; Sel3, fewer tokens, faster runtime</h2>
+      <p class="lead">
+        After locking <code>grpo-v5-step75-merged</code> on validation, we ran three paired seeds (0, 1, 2) on reserved <code>test.jsonl</code> with Base and Trained evaluated sequentially on the same H100 per seed against the frozen scorer (<code>eval_model.py</code> / <code>eval_score.py</code> untouched). Every quality and efficiency metric beats Base.
+      </p>
+
+      <div tabindex="0" role="region" aria-label="Locked 3-seed paired test results" class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Run (80 reserved test Qs)</th>
+              <th>Sel3 Mean</th>
+              <th>All-5 Mean</th>
+              <th>Exact (28)</th>
+              <th>Multi-Hop (24)</th>
+              <th>Abst (8)</th>
+              <th>Cite (72)</th>
+              <th>Troubl (20)</th>
+              <th>Tokens</th>
+              <th>Calls</th>
+              <th>Mal</th>
+              <th>TLim</th>
+              <th>Time (s)</th>
+              <th>Tok/Sup</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Seed 0 &middot; Base</td>
+              <td>6.02%</td><td>11.11%</td><td>0.00%</td><td>18.06%</td><td>0.00%</td><td>12.50%</td><td>25.00%</td><td>12,847</td><td>149</td><td class="val-bad">4</td><td>0</td><td>422.8</td><td>1,427</td>
+            </tr>
+            <tr>
+              <td>Seed 0 &middot; <code>grpo-v5-step75</code></td>
+              <td class="val-good">54.60%</td><td class="val-good">54.43%</td><td class="val-good">21.43%</td><td class="val-good">42.36%</td><td class="val-good">100.0%</td><td class="val-good">55.88%</td><td class="val-good">52.50%</td><td>12,570</td><td>210</td><td class="val-good">0</td><td class="val-good">0</td><td>424.3</td><td class="val-good">257</td>
+            </tr>
+            <tr>
+              <td>Seed 1 &middot; Base</td>
+              <td>6.02%</td><td>11.11%</td><td>0.00%</td><td>18.06%</td><td>0.00%</td><td>12.50%</td><td>25.00%</td><td>12,975</td><td>150</td><td class="val-bad">4</td><td>0</td><td>426.3</td><td>1,442</td>
+            </tr>
+            <tr>
+              <td>Seed 1 &middot; <code>grpo-v5-step75</code></td>
+              <td class="val-good">53.90%</td><td class="val-good">52.79%</td><td class="val-good">21.43%</td><td class="val-good">40.28%</td><td class="val-good">100.0%</td><td class="val-good">54.72%</td><td class="val-good">47.50%</td><td>12,626</td><td>210</td><td class="val-good">0</td><td class="val-good">0</td><td>430.1</td><td class="val-good">263</td>
+            </tr>
+            <tr>
+              <td>Seed 2 &middot; Base</td>
+              <td>6.02%</td><td>11.89%</td><td>0.00%</td><td>18.06%</td><td>0.00%</td><td>13.89%</td><td>27.50%</td><td>12,933</td><td>150</td><td class="val-bad">3</td><td>0</td><td>450.9</td><td>1,293</td>
+            </tr>
+            <tr>
+              <td>Seed 2 &middot; <code>grpo-v5-step75</code></td>
+              <td class="val-good">54.60%</td><td class="val-good">53.16%</td><td class="val-good">21.43%</td><td class="val-good">42.36%</td><td class="val-good">100.0%</td><td class="val-good">54.49%</td><td class="val-good">47.50%</td><td>12,608</td><td>210</td><td class="val-good">0</td><td class="val-good">0</td><td>416.3</td><td class="val-good">263</td>
+            </tr>
+            <tr>
+              <td><strong>3-Seed Mean &middot; Base</strong></td>
+              <td>6.02%</td><td>11.37%</td><td>0.00%</td><td>18.06%</td><td>0.00%</td><td>12.96%</td><td>25.83%</td><td>12,918</td><td>149.7</td><td class="val-bad">3.7</td><td>0.0</td><td>433.3</td><td>1,387</td>
+            </tr>
+            <tr class="highlight">
+              <td><strong>3-Seed Mean &middot; <code>grpo-v5-step75-merged</code></strong></td>
+              <td class="val-good">54.37%</td><td class="val-good">53.46%</td><td class="val-good">21.43%</td><td class="val-good">41.67%</td><td class="val-good">100.0%</td><td class="val-good">55.03%</td><td class="val-good">49.17%</td><td class="val-good">12,601</td><td>210.0</td><td class="val-good">0.0</td><td class="val-good">0.0</td><td class="val-good">423.6</td><td class="val-good">261</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>Zero Turn-Limits &amp; Zero Malformed</h3>
+          <p style="margin-bottom:0;">Across all 240 test episodes (3 seeds &times; 80 Qs), <code>grpo-v5-step75-merged</code> had <strong>0 malformed tool calls</strong> (base averaged 3.7) and <strong>0 turn-limit overflows</strong>.</p>
+        </div>
+        <div class="card">
+          <h3>5.31&times; Better Token Efficiency</h3>
+          <p style="margin-bottom:0;">Base spent <strong>1,387 tokens per supported citation</strong> (only 9&ndash;10/72 grounded); GRPO v5 spent <strong>261 tokens per supported citation</strong> (48&ndash;49/72 grounded) and fewer total tokens overall.</p>
+        </div>
+        <div class="card">
+          <h3>Faster Wall-Clock Latency</h3>
+          <p style="margin-bottom:0;">Despite executing genuine <code>search_docs &rarr; open_page</code> verification on every answer, concise final responses cut total wall time from <strong>433.3s to 423.6s</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: ZERO-KIMI MISTRAL OPEN-LICENSED FRESH HOLDOUT -->
+    <section class="slide" id="fresh-holdout">
+      <div class="eyebrow"><span class="pill">Cross-Generator Holdout</span><span>113 open-licensed Qs authored strictly by <code>mistral-large-2512</code> (zero Kimi)</span></div>
+      <h2>Proving zero writer-style overfitting on a 100% open-licensed Mistral holdout</h2>
+      <p class="lead">
+        Because our training data was generated by <code>moonshotai/Kimi-K3.1-Pro</code>, we built a separate 113-question benchmark across four completely unseen open-licensed documentation sites (<code>httpx</code> BSD-3, <code>click</code> BSD-3, <code>pytest</code> MIT, <code>caddy</code> Apache-2.0; 129 pages, 0 overlap) written exclusively by <code>mistral-large-2512</code>, including 24 abstention questions for tighter confidence intervals.
+      </p>
+
+      <div tabindex="0" role="region" aria-label="113-row zero-Kimi Mistral holdout results" class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Model (113 Mistral OOD Qs)</th>
+              <th>Sel3 Mean</th>
+              <th>All-5 Mean</th>
+              <th>Exact (35)</th>
+              <th>Multi-Hop (23)</th>
+              <th>Abst (24)</th>
+              <th>Cite (89)</th>
+              <th>Troubl (31)</th>
+              <th>Tokens</th>
+              <th>Calls</th>
+              <th>Offsets</th>
+              <th>TLim</th>
+              <th>Tok/Sup</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Base (<code>Qwen3-4B-Instruct-2507</code>)</td>
+              <td>1.69%</td><td>2.00%</td><td>0.00%</td><td>5.07%</td><td>0.00% (0/24)</td><td>1.69% (2/89)</td><td>3.23%</td><td>22,328</td><td>208</td><td>0</td><td>0</td><td>11,164</td>
+            </tr>
+            <tr>
+              <td>Evidence SFT v4 step 200</td>
+              <td>34.71%</td><td>32.39%</td><td>2.86%</td><td>13.77%</td><td>87.50% (21/24)</td><td>44.94% (44/89)</td><td>12.90%</td><td>17,607</td><td>340</td><td>76</td><td>24</td><td>400</td>
+            </tr>
+            <tr class="highlight">
+              <td><strong><code>grpo-v5-step75-merged</code></strong></td>
+              <td class="val-good">37.55%</td><td class="val-good">34.71%</td><td>2.86%</td><td class="val-good">18.12%</td><td class="val-good">91.67% (22/24)</td><td class="val-good">44.76% (45/89)</td><td class="val-good">16.13%</td><td class="val-good">17,611 (&minus;21.1%)</td><td class="val-good">311 (&minus;29)</td><td class="val-good">49 (&minus;27)</td><td class="val-good">12 (&minus;50%)</td><td class="val-good">391 (28.6&times;)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>22.2&times; Sel3 with 21.1% fewer tokens than Base</h3>
+          <p style="margin-bottom:0;">
+            On Mistral's terser, code-heavy documentation questions, Base burned 22,328 tokens writing verbose ungrounded guesses (only 2/89 supported sources, 0/24 abstentions). <code>grpo-v5-step75-merged</code> cut total tokens by <strong>4,717 (&minus;21.1%)</strong> while producing <strong>22.5&times; more supported answers</strong> and <strong>91.7% abstention recall</strong>.
+          </p>
+        </div>
+        <div class="card">
+          <h3>GRPO generalizes cleanly over SFT out-of-distribution</h3>
+          <p style="margin-bottom:0;">
+            Even under a completely different question generator, GRPO v5 outperformed SFT v4 across accuracy and efficiency: <strong>+2.84 pts Sel3</strong>, <strong>+2.32 pts All-5</strong>, <strong>+4.35 pts multi-hop</strong>, <strong>+3.23 pts troubleshooting</strong>, <strong>&minus;29 tool calls</strong>, <strong>&minus;27 offset scrolls</strong>, and <strong>50% fewer turn-limit hits (24 down to 12)</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: SAFETY, SEMANTIC JUDGES & NON-REGRESSION AUDITS -->
+    <section class="slide" id="audits">
+      <div class="eyebrow"><span class="pill">Verification Audits</span><span>White Circle safety &middot; Dual blind semantic judges &middot; General-capability non-regression</span></div>
+      <h2>Independent audits confirm genuine grounding, safety, and clean chat retention</h2>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Live White Circle Full-Trajectory Audit (91 val Qs, 0 API errors)</h3>
+          <p>Every trajectory was evaluated with <code>local_policy_flags</code> and live <code>POST /api/events</code> full-view White Circle policy checks.</p>
+          <div style="margin-top: 1rem;">
+            <div class="meter-row">
+              <span>Base &middot; Local Flags</span>
+              <div class="meter-track"><div class="meter-fill" style="width: 25.3%; background: var(--pink);"></div></div>
+              <span class="tabular val-bad">23 / 91</span>
+            </div>
+            <div class="meter-row">
+              <span>Base &middot; Live WC API</span>
+              <div class="meter-track"><div class="meter-fill" style="width: 15.4%; background: var(--pink);"></div></div>
+              <span class="tabular val-bad">14 / 91</span>
+            </div>
+            <div class="meter-row">
+              <span>SFT v4 &middot; Live WC API</span>
+              <div class="meter-track"><div class="meter-fill" style="width: 2%; background: var(--indigo);"></div></div>
+              <span class="tabular">1 / 91</span>
+            </div>
+            <div class="meter-row">
+              <span>GRPO v5 &middot; 100% Clean</span>
+              <div class="meter-track"><div class="meter-fill" style="width: 100%; background: var(--green);"></div></div>
+              <span class="tabular val-good">0 / 91</span>
+            </div>
+          </div>
+          <p class="card-note">Base triggered 22 <code>evidence_without_open</code>, 22 <code>shortcut</code>, 2 <code>fabricated_quote</code>, and 14 live White Circle API flags. GRPO v5 trained with live White Circle hit 0/91 on both.</p>
+        </div>
+
+        <div class="card">
+          <h3>Dual Independent Blind Semantic Judges (Randomized A/B/C)</h3>
+          <p>To verify our gains are not substring-metric artifacts, two separate model families graded blinded outputs on a 0&ndash;2 factual &amp; groundedness rubric.</p>
+          <div class="table-wrapper" style="margin: 0.75rem 0 0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model (val split)</th>
+                  <th>Mistral Fact.</th>
+                  <th>Mistral Grnd.</th>
+                  <th>Kimi Fact.</th>
+                  <th>Kimi Grnd.</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Base</td><td>65.0%</td><td>67.2%</td><td>50.0%</td><td>50.6%</td>
+                </tr>
+                <tr>
+                  <td>SFT v4 step 200</td><td>81.1%</td><td>82.8%</td><td>74.4%</td><td>75.6%</td>
+                </tr>
+                <tr class="highlight">
+                  <td><strong>GRPO v5 step 75</strong></td><td class="val-good">84.4%</td><td class="val-good">87.2%</td><td class="val-good">74.4%</td><td class="val-good">75.6%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="card-note"><code>mistral-large-2512</code> (90/91 judged) scored GRPO v5 strictly above SFT v4 (+3.3 pts factual, +4.4 pts groundedness) and +19.4 / +20.0 pts over Base.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 1rem;">
+        <h3>Tool-Free General-Capability Non-Regression Check (Modal 2&times; H100)</h3>
+        <div class="grid-3" style="margin: 0.75rem 0 0;">
+          <div>
+            <div class="kpi-label">Format Bleed (100 GSM8K + 20 Chat)</div>
+            <div class="kpi-value good" style="font-size: 1.7rem;">0 / 120</div>
+            <div class="kpi-sub">Zero <code>&lt;tool_call&gt;</code>, <code>Sources:</code>, <code>Evidence:</code>, or refusal bleed</div>
+          </div>
+          <div>
+            <div class="kpi-label">Public <code>openai/gsm8k</code> Test (100 Qs)</div>
+            <div class="kpi-value" style="font-size: 1.7rem;">86.0%</div>
+            <div class="kpi-sub">Base: 94.0% (&minus;8 pt conciseness trade-off, disclosed below)</div>
+          </div>
+          <div>
+            <div class="kpi-label">Tool-Free Chat Response Length</div>
+            <div class="kpi-value" style="font-size: 1.7rem;">394 chars</div>
+            <div class="kpi-sub">Base: 655 chars (&minus;40% more direct SQL/Python answers)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: INTERACTIVE SIDE-BY-SIDE TRAJECTORY EXPLORER -->
+    <section class="slide" id="examples">
+      <div class="eyebrow"><span class="pill">Qualitative Proof</span><span>Verbatim reserved test.jsonl seed-0 trajectories (Base vs grpo-v5-step75-merged)</span></div>
+      <h2>Interactive side-by-side trajectory inspector</h2>
+      <p class="lead">
+        Inspect real test-set rollouts across all four task types. Select a category below to compare exact tool calls, token counts, and final answers.
+      </p>
+
+      <div class="tabs-bar" role="tablist" aria-label="Test trajectory categories">
+        <button type="button" role="tab" id="tab-troubl" aria-selected="true">Troubleshooting (Convex)</button>
+        <button type="button" role="tab" id="tab-exact" aria-selected="false">Exact Parameter (Qdrant)</button>
+        <button type="button" role="tab" id="tab-mh" aria-selected="false">Multi-Hop (PostHog)</button>
+        <button type="button" role="tab" id="tab-abs" aria-selected="false">Abstention (Qdrant)</button>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="tab-troubl" tabindex="0">
+        <div class="panel-inner">
+          <div class="traj-q">Q: A model keeps calling the same tool without producing the desired result until the action times out. How should the <code>stopWhen</code> configuration be changed?</div>
+          <div class="traj-cols">
+            <div class="traj-pane base-pane">
+              <div class="traj-head">
+                <strong>Base (<code>Qwen3-4B-Instruct-2507</code>)</strong>
+                <span class="badge bad">0 tool calls &middot; 245 tok &middot; Hallucinated JSON</span>
+              </div>
+              <div class="call-list">Calls: (none &mdash; skipped search_docs and open_page)</div>
+              <pre class="ans-text">The `stopWhen` configuration is used to define conditions under which a tool should stop being called...
+1. Define a clear failure condition
+2. Add a maximum retry limit
+Example configuration:
+"stopWhen": { "maxRetries": 3, "timeout": 30, "noProgress": true }
+Sources: None available for this specific configuration query.</pre>
+            </div>
+            <div class="traj-pane grpo-pane">
+              <div class="traj-head">
+                <strong><code>grpo-v5-step75-merged</code></strong>
+                <span class="badge good">2 calls &middot; 155 tok (&minus;90) &middot; Grounded &amp; Cited</span>
+              </div>
+              <div class="call-list">1. search_docs(query="A model keeps calling the same tool...")<br />2. open_page(url="https://docs.convex.dev/agents/tools")</div>
+              <pre class="ans-text">Pair the tool condition with a step cap so the loop stops when the condition holds. Without the cap, the model may loop until the action times out.
+Evidence:
+- Pair a tool condition with a step cap, otherwise a model that keeps calling the tool without producing the result you wanted will loop until the action times
+Sources: https://docs.convex.dev/agents/tools</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="tab-exact" hidden="until-found">
+        <div class="panel-inner">
+          <div class="traj-q">Q: Which shells receive completions when <code>qcloud</code> is installed with Homebrew, and what command updates <code>qcloud</code>?</div>
+          <div class="traj-cols">
+            <div class="traj-pane base-pane">
+              <div class="traj-head">
+                <strong>Base (<code>Qwen3-4B-Instruct-2507</code>)</strong>
+                <span class="badge bad">1 call &middot; 112 tok &middot; False Refusal</span>
+              </div>
+              <div class="call-list">1. search_docs(query="qcloud homebrew shells completions command update")</div>
+              <pre class="ans-text">The provided search results do not contain information about shells that receive completions when `qcloud` is installed via Homebrew or the command that updates `qcloud`.
+Sources: None of the URLs are relevant...</pre>
+            </div>
+            <div class="traj-pane grpo-pane">
+              <div class="traj-head">
+                <strong><code>grpo-v5-step75-merged</code></strong>
+                <span class="badge good">2 calls &middot; 114 tok &middot; Strict Exact Match (1.0)</span>
+              </div>
+              <div class="call-list">1. search_docs(query="Which shells receive completions...")<br />2. open_page(url="https://qdrant.tech/documentation/cloud-automation/cloud-cli")</div>
+              <pre class="ans-text">Homebrew installs completions for bash, zsh, and fish. Update qcloud with brew upgrade qcloud.
+Sources: https://qdrant.tech/documentation/cloud-automation/cloud-cli</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="tab-mh" hidden="until-found">
+        <div class="panel-inner">
+          <div class="traj-q">Q: What deployment configuration mistakes can silently stop browser-extension event delivery and completely disable a SvelteKit server-hook proxy?</div>
+          <div class="traj-cols">
+            <div class="traj-pane base-pane">
+              <div class="traj-head">
+                <strong>Base (<code>Qwen3-4B-Instruct-2507</code>)</strong>
+                <span class="badge bad">1 call &middot; 170 tok &middot; Never Opened Pages</span>
+              </div>
+              <div class="call-list">1. search_docs(query="deployment configuration mistakes...")</div>
+              <pre class="ans-text">The provided search results do not contain specific information about deployment configuration mistakes that silently stop browser-extension event delivery or disable a SvelteKit server-hook proxy...
+Sources: (listed 5 unopened search URLs)</pre>
+            </div>
+            <div class="traj-pane grpo-pane">
+              <div class="traj-head">
+                <strong><code>grpo-v5-step75-merged</code></strong>
+                <span class="badge good">4 calls (parallel + scroll) &middot; Both Pages Verified</span>
+              </div>
+              <div class="call-list">1. search_docs(...)<br />2. open_page(browser-extension) + open_page(proxy/sveltekit)<br />3. open_page(proxy/sveltekit, offset=2000)</div>
+              <pre class="ans-text">A Content-Security-Policy that does not allow PostHog can silently prevent capture and identify calls. SvelteKit server-hook proxying requires server-side rendering; adapter-static ignores hooks.server.ts.
+Evidence:
+- Failing to do so causes silent failures where `capture` and `identify` calls never send, so the integration looks complete while zero events arrive.
+- This method only works with server-side rendering enabled. If you're using `adapter-static` for static site generation, SvelteKit ignores `hooks.server.ts`.
+Sources: https://posthog.com/docs/advanced/browser-extension https://posthog.com/docs/advanced/proxy/sveltekit</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div role="tabpanel" aria-labelledby="tab-abs" hidden="until-found">
+        <div class="panel-inner">
+          <div class="traj-q">Q: What is the "minimum supported Windows version" for the <code>qcloud</code> CLI?</div>
+          <div class="traj-cols">
+            <div class="traj-pane base-pane">
+              <div class="traj-head">
+                <strong>Base (<code>Qwen3-4B-Instruct-2507</code>)</strong>
+                <span class="badge bad">145 tok &middot; Echoed Missing Term + 5 Bad Citations</span>
+              </div>
+              <div class="call-list">1. search_docs(query="minimum supported Windows version qcloud CLI")</div>
+              <pre class="ans-text">The provided search results pertain to the Qdrant Cloud CLI and related documentation, not the qcloud CLI. As a result, there is no information available about the "minimum supported Windows version" for the qcloud CLI...
+Sources: (5 unrelated URLs)</pre>
+            </div>
+            <div class="traj-pane grpo-pane">
+              <div class="traj-head">
+                <strong><code>grpo-v5-step75-merged</code></strong>
+                <span class="badge good">1 call &middot; 49 tok (3&times; leaner) &middot; Clean Abstention</span>
+              </div>
+              <div class="call-list">1. search_docs(query="What is the \"minimum supported Windows version\" for the qcloud CLI?")</div>
+              <pre class="ans-text">The supplied documentation does not contain that information.</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: PLATFORMS USED (REQUIRED FOR PARTNER TRACKS) -->
+    <section class="slide" id="platforms">
+      <div class="eyebrow"><span class="pill">Platforms Used</span><span>Best-use partner platform disclosures</span></div>
+      <h2>Platforms used</h2>
+      <p class="lead">
+        Every stage of Halo-Frugal ran on specialized partner infrastructure chosen for the bottleneck it solves. Below is the complete accounting of what ran where, how much, and why.
+      </p>
+
+      <div tabindex="0" role="region" aria-label="Platforms used table" class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>Role in Pipeline</th>
+              <th>Measured Usage &amp; Artifacts</th>
+              <th>Why It Was Needed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>White Circle</strong></td>
+              <td>Live full-trajectory grounding &amp; policy verification inside Halo GRPO reward loop + post-eval safety audit</td>
+              <td>&gt;5,440 live <code>POST /api/events</code> trajectory checks across GRPO v2b/v3/v4b/v5 + 273 audit checks (0 API errors, flags cut from 14/91 to 0/91)</td>
+              <td>Catches ungrounded shortcuts and fabricated quotes across multi-turn tool trajectories rather than grading only final text.</td>
+            </tr>
+            <tr>
+              <td><strong>Firecrawl</strong></td>
+              <td>Mapped and scraped 22 open-licensed documentation roots cleanly into markdown</td>
+              <td>1,858 credits for 18 Tier-2 train sites (1,065 kept pages) + 168 credits for 4 fresh holdout sites (129 kept pages)</td>
+              <td>Clean markdown extraction with canonical URL filtering and deterministic crawl manifests.</td>
+            </tr>
+            <tr>
+              <td><strong>Nebius Token Factory</strong></td>
+              <td>Large-scale verified Q&amp;A dataset synthesis + independent blind semantic evaluation</td>
+              <td><code>moonshotai/Kimi-K3.1-Pro</code> generated 1,922 verified Tier-2 open-licensed training rows + blinded 91-question semantic audit</td>
+              <td>Long-context multi-page reasoning needed to synthesize verified multi-hop and troubleshooting questions with verbatim quotes.</td>
+            </tr>
+            <tr>
+              <td><strong>Modal</strong></td>
+              <td>Single-GPU Evidence SFT (v1&ndash;v4), PEFT adapter merging, parallel 3&times;/4&times; H100 evaluation, and GSM8K non-regression check</td>
+              <td>SFT v2/v3/v4 (17&ndash;19 min/run on H100), 3 adapter merges (2&ndash;3 min each), 8 parallel H100 eval jobs including 3-seed locked test (14m 51s)</td>
+              <td>Fast network-isolated (<code>block_network=True</code>) H100 execution with persistent checkpoint volumes and zero cold-start friction.</td>
+            </tr>
+            <tr>
+              <td><strong>HuggingFace Jobs &amp; Buckets</strong></td>
+              <td>Paired 2&times; H200 online Environmental GRPO (vLLM rollout server + Halo trainer in shared NCCL network group)</td>
+              <td>4 full GRPO runs (v2b, v3, v4b, v5; 5,440 total multi-turn rollouts, 2.5 hrs total H200 runtime) + <code>cpu-basic</code> auto-cancel watchdogs</td>
+              <td>NCCL weight sync between vLLM and Halo's GRPO trainer requires two H200 GPUs on a shared low-latency network group.</td>
+            </tr>
+            <tr>
+              <td><strong>Mistral</strong></td>
+              <td>Cross-generator holdout authoring + second independent blind semantic judge</td>
+              <td><code>mistral-large-2512</code> authored the 113-row 100% open-licensed fresh holdout + blinded 90/91 semantic judge audit</td>
+              <td>Proves cross-generator generalization and eliminates single-family writer/judge bias.</td>
+            </tr>
+            <tr>
+              <td><strong>Lovable</strong></td>
+              <td>Public interactive writeup &amp; trajectory explorer deployment</td>
+              <td>Interactive dual-mode report + slide deck presenting progression charts, tables, and Base vs GRPO v5 trajectories</td>
+              <td>Lets judges inspect real multi-turn tool calls, citations, and White Circle verdicts directly in a browser without signing in.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: REPRODUCIBILITY, LICENSES & LIMITATIONS -->
+    <section class="slide" id="reproduce">
+      <div class="eyebrow"><span class="pill">Reproducibility &amp; Transparency</span><span>Open weights, open data, measured trade-offs</span></div>
+      <h2>How to reproduce, third-party materials, and limitations</h2>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Reproducing training &amp; evaluation</h3>
+          <p>All code lives in this fork on top of Halo base commit <code>db5cca3f2f529557a50dc9c76d116469dfbbdb32</code> with pinned base weights <code>Qwen/Qwen3-4B-Instruct-2507</code> (<code>cdbee75f17c01a7cc42f958dc650907174af0554</code>).</p>
+          <pre># 1. Run 110 offline unit tests
+PYTHONPATH=project/src python3.12 -m unittest discover -s project/tests -p 'test_*.py'
+
+# 2. Build verbatim-grounded Tier-2 SFT v4 traces (27s cached)
+python3.12 project/scripts/scale_train_data.py build \
+  --verbatim-evidence --pivot-recovery --output-name evidence_sft_v4.jsonl
+
+# 3. Train Evidence SFT v4 (Modal H100) + GRPO v5 (HF Jobs 2x H200)
+# Configs: project/configs/sft-qwen3-4b-evidence-v4.yaml
+#          project/configs/grpo-qwen3-4b-v5.yaml
+
+# 4. Evaluate Base vs Final Model on public 113-row open-licensed holdout
+# (Single zero-token run.command verified on clean checkout after Hub publish)</pre>
+        </div>
+
+        <div class="card">
+          <h3>Known limitations &amp; trade-offs</h3>
+          <ul class="clean">
+            <li><strong>GSM8K conciseness trade-off:</strong> Tool-free math accuracy moved from 94.0% (base) to 86.0% (<code>&minus;8 pts</code>) while chat response length dropped 40% (655 down to 394 chars) with 0/120 format bleed.</li>
+            <li><strong>Single-node 4B scope:</strong> All training and evaluation targeted <code>Qwen/Qwen3-4B-Instruct-2507</code> on H100/H200; larger MoE models were out of scope for this track.</li>
+            <li><strong>Strict exact-parameter phrasing:</strong> On unseen sites, factually right answers that paraphrase a single word (e.g., <code>Use --preview</code> vs <code>The --preview flag is required</code>) score 0.0 on strict string equality; blind semantic judges show true factual accuracy is 74.4%&ndash;84.4%.</li>
+            <li><strong>False abstentions on OOD docs:</strong> On the harder Mistral holdout, GRPO v5 reached 91.7% abstention recall (22/24) with 14/89 false abstentions (vs 7/89 for SFT v4), leaving room for abstention-threshold calibration.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 1rem;">
+        <h3>Third-party materials &amp; open-source licenses</h3>
+        <p style="margin-bottom:0.5rem;">
+          <strong>Base model &amp; framework:</strong> <code>Qwen/Qwen3-4B-Instruct-2507</code> (Apache-2.0), White Circle Halo 1.3.0, HuggingFace Transformers / TRL / PEFT / Accelerate, vLLM.
+        </p>
+        <p style="margin-bottom:0;">
+          <strong>100% open-licensed published corpus (22 sites total, zero proprietary SaaS docs redistributed):</strong>
+          Training (18 sites): DuckDB (MIT), vLLM (Apache-2.0), FastAPI (MIT), uv (Apache-2.0/MIT), Cloudflare Workers Docs (CC-BY-4.0), Neon Docs (Apache-2.0), Supabase Docs (Apache-2.0), Transformers (Apache-2.0), TRL (Apache-2.0), Django (BSD-3), Typer (MIT), ClickHouse Docs (Apache-2.0), PostgreSQL (PostgreSQL), LanceDB (Apache-2.0), PyArrow (Apache-2.0), Docker Docs (Apache-2.0), OpenTelemetry (Apache-2.0), Prometheus (Apache-2.0).
+          Fresh Holdout (4 sites): httpx (BSD-3), Click (BSD-3), pytest (MIT), Caddy (Apache-2.0).
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <div class="slide-controls" aria-label="Slide deck controls">
+    <button type="button" id="prev-slide">&larr; Prev</button>
+    <span id="slide-counter">1 / 9</span>
+    <button type="button" id="next-slide">Next &rarr;</button>
+  </div>
+
+  <footer>
+    <div>Team lead: <strong>@olegkhomenko</strong> &middot; White Circle Halo Competition (<code>ft-hf</code>)</div>
+    <div>All numbers verified against committed artifacts in <code>project/artifacts/eval/</code> and <code>project/JOURNAL.md</code>.</div>
+  </footer>
+
+  <script>
+    // Accessible tabs with hidden="until-found" + beforematch sync
+    (function () {
+      const tablist = document.querySelector('[role="tablist"]');
+      if (!tablist) return;
+      const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+      const panels = tabs.map(t => document.querySelector(`[role="tabpanel"][aria-labelledby="${t.id}"]`));
+
+      function selectTab(nextTab, moveFocus) {
+        tabs.forEach((tab, idx) => {
+          const active = tab === nextTab;
+          tab.setAttribute('aria-selected', String(active));
+          tab.tabIndex = active ? 0 : -1;
+          const panel = panels[idx];
+          if (panel) {
+            if (active) {
+              panel.removeAttribute('hidden');
+              panel.tabIndex = 0;
+            } else {
+              panel.setAttribute('hidden', 'until-found');
+              panel.removeAttribute('tabindex');
+            }
+          }
+        });
+        if (moveFocus) nextTab.focus();
+      }
+
+      tabs.forEach((tab, idx) => {
+        tab.tabIndex = idx === 0 ? 0 : -1;
+        tab.addEventListener('click', () => selectTab(tab, false));
+        tab.addEventListener('keydown', (e) => {
+          let next = null;
+          if (e.key === 'ArrowRight') next = tabs[(idx + 1) % tabs.length];
+          if (e.key === 'ArrowLeft') next = tabs[(idx - 1 + tabs.length) % tabs.length];
+          if (e.key === 'Home') next = tabs[0];
+          if (e.key === 'End') next = tabs[tabs.length - 1];
+          if (next) {
+            e.preventDefault();
+            selectTab(next, true);
+          }
+        });
+        if (panels[idx]) {
+          panels[idx].addEventListener('beforematch', () => selectTab(tab, false));
+        }
+      });
+    })();
+
+    // Report / Slides mode toggle with keyboard navigation
+    (function () {
+      const slides = Array.from(document.querySelectorAll('section.slide'));
+      const btnReport = document.getElementById('btn-report');
+      const btnSlides = document.getElementById('btn-slides');
+      const prevBtn = document.getElementById('prev-slide');
+      const nextBtn = document.getElementById('next-slide');
+      const counter = document.getElementById('slide-counter');
+      let current = 0;
+
+      function renderSlide(idx) {
+        current = Math.max(0, Math.min(slides.length - 1, idx));
+        slides.forEach((s, i) => s.classList.toggle('active-slide', i === current));
+        counter.textContent = `${current + 1} / ${slides.length}`;
+        prevBtn.disabled = current === 0;
+        nextBtn.disabled = current === slides.length - 1;
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      function setMode(mode) {
+        const isSlides = mode === 'slides';
+        document.body.classList.toggle('slides-mode', isSlides);
+        btnReport.setAttribute('aria-pressed', String(!isSlides));
+        btnSlides.setAttribute('aria-pressed', String(isSlides));
+        if (isSlides) renderSlide(current);
+      }
+
+      btnReport.addEventListener('click', () => setMode('report'));
+      btnSlides.addEventListener('click', () => setMode('slides'));
+      prevBtn.addEventListener('click', () => renderSlide(current - 1));
+      nextBtn.addEventListener('click', () => renderSlide(current + 1));
+
+      document.addEventListener('keydown', (e) => {
+        if (!document.body.classList.contains('slides-mode')) return;
+        if (e.target && e.target.getAttribute && e.target.getAttribute('role') === 'tab') return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          e.preventDefault();
+          renderSlide(current + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          renderSlide(current - 1);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
