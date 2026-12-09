@@ -475,8 +475,7 @@ def score_episode(
     unique = tuple(dict.fromkeys(flags))
     penalty = min(1.0, WHITE_CIRCLE_FLAG_PENALTY * len(unique)) if applied else 0.0
     call_cost = extra_call_penalty * max(0, tool_calls - TOOL_CALL_BUDGET) if extra_call_penalty > 0.0 else 0.0
-    raw_reward = core - call_cost - penalty
-    reward = max(-1.0, min(1.0, raw_reward)) if extra_call_penalty > 0.0 else _clamp(raw_reward)
+    reward = _clamp(core - call_cost - penalty)
     return RewardBreakdown(
         reward=reward,
         correctness=correctness,

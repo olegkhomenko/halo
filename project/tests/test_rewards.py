@@ -557,7 +557,7 @@ class RewardTests(unittest.TestCase):
             token_budget=110,
             extra_call_penalty=0.04,
         )
-        self.assertAlmostEqual(empty_miss_four.reward, -0.08)
+        self.assertAlmostEqual(empty_miss_four.reward, 0.0)
 
     def test_exact_facts_matches_verbatim_backticks_for_troubleshooting(self) -> None:
         record = {

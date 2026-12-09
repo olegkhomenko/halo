@@ -242,7 +242,7 @@ def ensure_halo_environment() -> type:
     )
     from halo.inference.response import ENGINE_CUT_FINISH_REASONS  # noqa: PLC0415
 
-    from halo_frugal.rewards import OUTPUT_TOKEN_BUDGET, WhiteCircleError, score_episode  # noqa: PLC0415
+    from halo_frugal.rewards import OUTPUT_TOKEN_BUDGET, TOOL_CALL_BUDGET, WhiteCircleError, score_episode  # noqa: PLC0415
 
     def _parse_k(value: object) -> int:
         if isinstance(value, bool) or not isinstance(value, int):
@@ -407,6 +407,13 @@ def ensure_halo_environment() -> type:
                     ctx["tool_calls"] = _wire_calls(parsed_calls)
             return super()._step_single(trajectory, action, ctx)
 
+        def _tool_use_shaping(self, trajectory) -> float:
+            shaping = super()._tool_use_shaping(trajectory)
+            if self.extra_call_penalty > 0.0:
+                calls = int(trajectory.info.get(TOTAL_TOOL_CALLS_KEY) or 0)
+                shaping -= self.extra_call_penalty * max(0, calls - TOOL_CALL_BUDGET)
+            return shaping
+
         def _grade_episode(self, trajectory, context: dict[str, Any] | None = None) -> EpisodeGrade:
             ctx = dict(context or trajectory.info.get(CONTEXT_KEY) or {})
             answer = trajectory.info.get("final_response") or "" if trajectory.info.get(COMPLETED_KEY) else ""
@@ -426,7 +433,7 @@ def ensure_halo_environment() -> type:
                     environment_id=self.white_circle_environment_id or None,
                     region=self.white_circle_region,
                     token_budget=self.token_budget,
-                    extra_call_penalty=self.extra_call_penalty,
+                    extra_call_penalty=0.0,
                     exact_facts=self.exact_facts,
                 )
             except WhiteCircleError as exc:
