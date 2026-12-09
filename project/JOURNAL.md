@@ -246,3 +246,22 @@ Scaled training data exclusively from 18 open-licensed documentation sites (zero
 - **Index caching** (`project/src/halo_frugal/index_store.py`): added thread-safe `(mtime_ns, st_size)` in-memory caching for `documents.json`, `bm25.json`, and `hybrid.json`, speeding up trace replay over 1,065 pages from ~40 minutes to **27 seconds** (~85x) and eliminating repeated disk I/O during GRPO rollouts.
 - **Evidence SFT v3 dataset**: replayed 1,645/1,922 traces (`exact_parameter`: 601, `troubleshooting`: 378, `multi_hop`: 357, `abstention`: 309; 85.6% replay rate against the 1,065-page index). Tokenizer verification (`Qwen/Qwen3-4B-Instruct-2507`, 0 bad assistant markers) retained **1,618 traces <= 4,096 tokens** (`p50=1,482`, `p90=3,182`), **10.7x larger** than Evidence SFT v2 (151 traces).
 - Prepared `project/configs/sft-qwen3-4b-evidence-v3.yaml` (effective batch 16, `max_steps=300` ~= 3.0 epochs, cosine LR `8e-5`, warmup 15, checkpoints at steps 100 / 200 / 300) and generalized `run_modal_evidence_sft.py` for arbitrary `max_steps` / `save_steps`.
+
+## 2026-12-09 Evidence SFT v3 training and validation (new best)
+
+Trained Evidence SFT v3 on Modal H100 (`ap-jMbMGVIYEXTFF5TAniuHOj`, 18m 53s, 1,598 verified traces <= 4,096 tokens, `max_tokens=4,091`) and ran parallel 3x H100 validation seed 0 on all 91 frozen validation questions (`ap-3M4bBDzvRvG5MVij5awTRy`, `project/artifacts/eval/evidence-sft-v3-validation.json`):
+
+| Model (91 val Qs) | Sel3 Mean | All-5 Mean | Exact (35) | Multi-Hop (27) | Abst (8) | Cite (83) | Troubl (21) | Tokens | Calls | Mal | TLim | Time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base | 0.0638 | 0.0807 | 0.0000 | 0.1914 | 0.0000 | 0.1325 | 0.0794 | 13,768 | 166 | 0 | 1 | 420.6 |
+| Evidence SFT v1 (101 traces) | 0.2338 | 0.2850 | 0.0571 | 0.2695 | 0.3750 | 0.5964 | 0.1270 | 12,661 | 223 | 0 | 6 | 629.5 |
+| Evidence SFT v2 step 50 (151 traces) | 0.3118 | 0.3473 | 0.1143 | 0.3210 | 0.5000 | 0.6265 | 0.1746 | 14,288 | 262 | 0 | 5 | 760.3 |
+| Evidence SFT v3 step 100 (~1.0 ep) | 0.4128 | 0.3868 | 0.0857 | 0.2778 | 0.8750 | 0.5843 | 0.1111 | 13,706 | 262 | 0 | 5 | 780.2 |
+| **Evidence SFT v3 step 200 (~2.0 ep)** | **0.4838** | **0.4437** | **0.1429** | 0.3086 | **1.0000** | 0.6084 | 0.1587 | **13,707** | **256** | **0** | 7 | 768.4 |
+| Evidence SFT v3 step 300 (~3.0 ep) | 0.4285 | 0.4117 | 0.0571 | 0.2284 | 1.0000 | 0.6145 | 0.1587 | 13,491 | 260 | 0 | 7 | 767.7 |
+
+Key findings:
+- **`train-tier2-v3/checkpoint-200` (~2.0 epochs) is the new best validated checkpoint**: **7.58x base Sel3** (0.4838 vs 0.0638; +17.2 pts over SFT v2), **5.50x base All-5** (0.4437 vs 0.0807; +9.6 pts over SFT v2), **100% abstention accuracy (8/8)** with only 3 false abstentions (fewer than SFT v2's 4), new high on `exact_parameter` (14.29%), **fewer tokens than base** (13,707 vs 13,768), and 0 malformed calls.
+- **Step 300 (~3.0 ep)** confirms the same ~2.0-epoch sweet spot: `exact_parameter` and `multi_hop` dip after epoch 2.
+- **Diagnostic on remaining errors at step 200**: (1) All **7/7 `turn_limit` failures** come from issuing a second/third `open_page(offset=...)` scroll on turn 4 instead of answering/abstaining; (2) Most `exact_parameter` misses are factually right answers that differ from the gold sentence by a single synonym or paraphrase (e.g., `"Use the --preview flag."` vs `"The --preview flag is required."`).
+- Next step: merge `train-tier2-v3/checkpoint-200` and run **GRPO v3** (`project/configs/grpo-qwen3-4b-v3.yaml`, `token_budget=110`, `extra_call_penalty=0.04`, `turn_overflow_penalty=0.25`, `beta=0.03`, White Circle ON) on the 1,922-prompt Tier-2 dataset to eliminate turn-4 over-scrolling, reduce tool calls/tokens, and push quality further.
