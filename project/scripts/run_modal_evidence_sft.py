@@ -67,8 +67,9 @@ def train(run_id: str, input_digest: str, volume) -> dict:
 
     recipe = yaml.safe_load(TRAIN_RECIPE.read_bytes())
     destination = OUTPUTS / run_id
-    if recipe["max_steps"] != 100 or recipe["save_strategy"] != "steps" or 100 % recipe["save_steps"]:
-        raise ValueError("the training recipe must save checkpoint-100")
+    max_steps = int(recipe["max_steps"])
+    if max_steps < 1 or recipe["save_strategy"] != "steps" or max_steps % int(recipe["save_steps"]):
+        raise ValueError(f"the training recipe must save checkpoint-{max_steps}")
     recipe.update(model_name_or_path=BASE_MODEL["id"], model_revision=BASE_MODEL["revision"],
                   dataset=str(TRAIN_ROWS), output_dir=str(destination), seed=42, report_to="none", push_to_hub=False)
     gpu = torch.cuda.get_device_name()
@@ -90,9 +91,10 @@ def train(run_id: str, input_digest: str, volume) -> dict:
         (path for path in destination.glob("checkpoint-*") if (path / "adapter_config.json").is_file()),
         key=lambda path: int(path.name.split("-")[-1]),
     )
-    checkpoint = destination / "checkpoint-100"
+    final_name = f"checkpoint-{max_steps}"
+    checkpoint = destination / final_name
     if not (checkpoint / "adapter_config.json").is_file():
-        raise ValueError("training finished without saving checkpoint-100")
+        raise ValueError(f"training finished without saving {final_name}")
     checkpoint_digests = {}
     for saved in checkpoints:
         cfg_path = saved / "adapter_config.json"
@@ -107,7 +109,7 @@ def train(run_id: str, input_digest: str, volume) -> dict:
     receipt = {"checkpoint": str(checkpoint), "base_model": BASE_MODEL, "training_sha256": input_digest,
                "training_seed": recipe["seed"], "conversations": len(rows), "max_tokens": max_tokens,
                "recipe_sha256": hashlib.sha256(config.read_bytes()).hexdigest(),
-               "gpu": gpu, "adapter_sha256": checkpoint_digests["checkpoint-100"],
+               "gpu": gpu, "adapter_sha256": checkpoint_digests[final_name],
                "checkpoints": checkpoint_digests}
     (destination / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     volume.commit()

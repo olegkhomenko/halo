@@ -237,3 +237,12 @@ Diagnosis of why GRPO v2b improved evidence retrieval (`obs_gold` 60 -> 61/83, `
 3. `turn_overflow_penalty` was `0.0`, so hitting `turn_limit` paid the same `0.0` as a missed answer instead of an explicit overflow penalty.
 
 Current best validated checkpoint remains **Evidence SFT v2 (`train-515f723d-v2/checkpoint-50`, Sel3 0.3118 / All-5 0.3473)**. Next options: (a) GRPO v3 with active efficiency shaping (lower token threshold, continuous call/overflow penalty, abstention preservation) to beat SFT-v2 on both accuracy and tool/token cost, or (b) expand training data on open-licensed docs before GRPO v3 and Step 4.
+
+## 2026-12-09 Tier-2 open-licensed training data scaling (10.7x)
+
+Scaled training data exclusively from 18 open-licensed documentation sites (zero overlap with `val.jsonl`, `test.jsonl`, `model_gate`, or fresh holdout sites), leaving the sealed 160-row `train.jsonl` untouched:
+- **Firecrawl crawl** (`project/sites_scaled_train.json`, 1,858 credits spent): 1,065 cleaned eligible pages across `duckdb`, `cloudflare-workers`, `uv`, `neon`, `fastapi`, `vllm`, `supabase`, `transformers`, `typer`, `trl`, `lancedb`, `clickhouse`, `postgresql`, `pyarrow`, `docker`, `opentelemetry`, `prometheus`, and `django`.
+- **Nebius verified question generation** (`Qwen/Qwen3-235B-A22B-Instruct-2507`): **1,922 verified candidate rows** (0 overlaps with val/test/gate), using all cleaned `finalization_pages` (`>= 200` chars) so `/api/` and `/reference/` pages were retained.
+- **Index caching** (`project/src/halo_frugal/index_store.py`): added thread-safe `(mtime_ns, st_size)` in-memory caching for `documents.json`, `bm25.json`, and `hybrid.json`, speeding up trace replay over 1,065 pages from ~40 minutes to **27 seconds** (~85x) and eliminating repeated disk I/O during GRPO rollouts.
+- **Evidence SFT v3 dataset**: replayed 1,645/1,922 traces (`exact_parameter`: 601, `troubleshooting`: 378, `multi_hop`: 357, `abstention`: 309; 85.6% replay rate against the 1,065-page index). Tokenizer verification (`Qwen/Qwen3-4B-Instruct-2507`, 0 bad assistant markers) retained **1,618 traces <= 4,096 tokens** (`p50=1,482`, `p90=3,182`), **10.7x larger** than Evidence SFT v2 (151 traces).
+- Prepared `project/configs/sft-qwen3-4b-evidence-v3.yaml` (effective batch 16, `max_steps=300` ~= 3.0 epochs, cosine LR `8e-5`, warmup 15, checkpoints at steps 100 / 200 / 300) and generalized `run_modal_evidence_sft.py` for arbitrary `max_steps` / `save_steps`.

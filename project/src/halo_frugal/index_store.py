@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import threading
 from pathlib import Path
 
 TOKEN = re.compile(r"[a-z0-9_]+")
@@ -13,6 +14,10 @@ K1 = 1.5
 B = 0.75
 HYBRID_BM25 = 0.7
 HYBRID_NGRAM = 0.3
+
+_CACHE_LOCK = threading.Lock()
+_INDEX_CACHE: dict[Path, tuple[tuple[int, int, int, int], list[dict], dict[str, dict], dict]] = {}
+_HYBRID_CACHE: dict[Path, tuple[tuple[int, int], dict[str, dict[str, int]]]] = {}
 
 
 class PageNotFoundError(LookupError):
@@ -99,12 +104,47 @@ def build_index(pages: list[dict[str, str]], out_dir: Path) -> None:
         + "\n",
         encoding="utf-8",
     )
+    resolved = out_dir.resolve()
+    with _CACHE_LOCK:
+        _INDEX_CACHE.pop(resolved, None)
+        _HYBRID_CACHE.pop(resolved, None)
 
 
-def _load(index_dir: Path) -> tuple[list[dict], dict]:
-    documents = json.loads((index_dir / "documents.json").read_text(encoding="utf-8"))
-    stats = json.loads((index_dir / "bm25.json").read_text(encoding="utf-8"))
-    return documents, stats
+def _load(index_dir: Path) -> tuple[list[dict], dict[str, dict], dict]:
+    resolved = index_dir.resolve()
+    docs_path = resolved / "documents.json"
+    bm25_path = resolved / "bm25.json"
+    docs_stat = docs_path.stat()
+    bm25_stat = bm25_path.stat()
+    sig = (docs_stat.st_mtime_ns, docs_stat.st_size, bm25_stat.st_mtime_ns, bm25_stat.st_size)
+    with _CACHE_LOCK:
+        cached = _INDEX_CACHE.get(resolved)
+        if cached is not None and cached[0] == sig:
+            return cached[1], cached[2], cached[3]
+    documents = json.loads(docs_path.read_text(encoding="utf-8"))
+    stats = json.loads(bm25_path.read_text(encoding="utf-8"))
+    by_url = {doc["url"]: doc for doc in documents}
+    with _CACHE_LOCK:
+        _INDEX_CACHE[resolved] = (sig, documents, by_url, stats)
+    return documents, by_url, stats
+
+
+def _load_hybrid(index_dir: Path) -> dict[str, dict[str, int]]:
+    resolved = index_dir.resolve()
+    hybrid_path = resolved / "hybrid.json"
+    if not hybrid_path.is_file():
+        raise ValueError("hybrid.json is missing; rebuild the index")
+    st = hybrid_path.stat()
+    sig = (st.st_mtime_ns, st.st_size)
+    with _CACHE_LOCK:
+        cached = _HYBRID_CACHE.get(resolved)
+        if cached is not None and cached[0] == sig:
+            return cached[1]
+    hybrid = json.loads(hybrid_path.read_text(encoding="utf-8"))
+    gram_by_url = {item["url"]: item["grams"] for item in hybrid["docs"]}
+    with _CACHE_LOCK:
+        _HYBRID_CACHE[resolved] = (sig, gram_by_url)
+    return gram_by_url
 
 
 def _score(query_terms: list[str], doc: dict, stats: dict) -> float:
@@ -148,19 +188,14 @@ def search_docs(index_dir: Path, query: str, k: int = 5, mode: str = "bm25") -> 
     """Return the same ordered hits for the same query, index, and mode."""
     if mode not in ("bm25", "hybrid"):
         raise ValueError(f"index mode {mode} is not available; use bm25 or hybrid")
-    documents, stats = _load(index_dir)
-    by_url = {doc["url"]: doc for doc in documents}
+    _documents, by_url, stats = _load(index_dir)
     terms = tokenize(query)
-    bm25_scores = [( _score(terms, doc, stats), doc["url"]) for doc in stats["docs"]]
+    bm25_scores = [(_score(terms, doc, stats), doc["url"]) for doc in stats["docs"]]
     if mode == "bm25":
         bm25_scores.sort(key=lambda item: (-item[0], item[1]))
         return _hits(bm25_scores, by_url, k)
-    hybrid_path = index_dir / "hybrid.json"
-    if not hybrid_path.is_file():
-        raise ValueError("hybrid.json is missing; rebuild the index")
-    hybrid = json.loads(hybrid_path.read_text(encoding="utf-8"))
+    gram_by_url = _load_hybrid(index_dir)
     query_grams = identifier_grams(query)
-    gram_by_url = {item["url"]: item["grams"] for item in hybrid["docs"]}
     peak = max((score for score, _url in bm25_scores), default=0.0) or 1.0
     blended = []
     for bm25, url in bm25_scores:
@@ -171,8 +206,8 @@ def search_docs(index_dir: Path, query: str, k: int = 5, mode: str = "bm25") -> 
 
 
 def open_page(index_dir: Path, url: str) -> str:
-    documents, _stats = _load(index_dir)
-    for doc in documents:
-        if doc["url"] == url:
-            return doc["markdown"]
+    _documents, by_url, _stats = _load(index_dir)
+    doc = by_url.get(url)
+    if doc is not None:
+        return doc["markdown"]
     raise PageNotFoundError(f"{url} is not in the index")

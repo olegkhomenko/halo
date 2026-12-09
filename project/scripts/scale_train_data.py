@@ -77,22 +77,13 @@ def _slot_from_entry(entry: dict[str, Any]) -> Slot:
 
 
 def _fake_matrix(cfg: dict[str, Any], slots: list[Slot]) -> Matrix:
-    return Matrix(
+    return replace(
+        load_matrix(),
         exclude_segments=tuple(cfg["exclude_segments"]),
         matrix_cap_credits=MAX_CREDITS,
         budget_credits=MAX_CREDITS,
         min_kept_pages=20,
-        default_page_limit=70,
-        hard_page_cap=120,
-        pilot_sites=(),
-        pilot_page_limit=40,
-        pilot_rows=20,
         pilot_quotas=dict(cfg["target_quotas"]),
-        live_search_credits=0,
-        gate_sites=(),
-        gate_page_limit=20,
-        gate_rows=20,
-        gate_quotas=dict(cfg["target_quotas"]),
         slots=tuple(slots),
     )
 
@@ -241,9 +232,8 @@ def _generate_one_site(
     target_quotas = dict(cfg["target_quotas"])
     batch_pages = int(cfg["batch_pages"])
     batch_cap = dict(cfg["batch_cap"])
-    ordered = sorted(pages_for_writer(pages), key=lambda p: content_hash(f"scaled-{seed}\n{p.url}"))
-    if len(ordered) < 6:
-        ordered = sorted(pages, key=lambda p: content_hash(f"scaled-{seed}\n{p.url}"))
+    usable = [p for p in pages if len(p.markdown.strip()) >= 200]
+    ordered = sorted(usable, key=lambda p: content_hash(f"scaled-{seed}\n{p.url}"))
 
     # Two passes with rotated offsets if pass 1 hasn't filled every target quota.
     batches: list[list[SavedPage]] = []
