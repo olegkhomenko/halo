@@ -620,15 +620,136 @@
       flex-wrap: wrap;
       gap: 0.8rem;
     }
+
+    /* Brand SVG icons */
+    .brand-ico {
+      width: 17px;
+      height: 17px;
+      display: inline-block;
+      vertical-align: -3px;
+      flex-shrink: 0;
+    }
+    .brand-ico.sm { width: 15px; height: 15px; vertical-align: -2px; }
+    .brand-ico.lg { width: 19px; height: 19px; vertical-align: -4px; }
+    .ico-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .ico-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .partner-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin-top: 1.15rem;
+    }
+    .partner-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.62rem;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.77rem;
+      color: #d4d4d8;
+      font-weight: 500;
+    }
   </style>
 </head>
 <body>
+  <!-- Inline SVG Brand Icon Sprite (100% self-contained, zero external image requests) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none;" aria-hidden="true">
+    <defs>
+      <linearGradient id="grad-qwen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#a78bfa" />
+        <stop offset="100%" stop-color="#6366f1" />
+      </linearGradient>
+      <linearGradient id="grad-fire" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffb703" />
+        <stop offset="55%" stop-color="#ff6b2b" />
+        <stop offset="100%" stop-color="#ea380b" />
+      </linearGradient>
+      <linearGradient id="grad-lovable" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ff4d8d" />
+        <stop offset="52%" stop-color="#ff7a3d" />
+        <stop offset="100%" stop-color="#6366f1" />
+      </linearGradient>
+    </defs>
+
+    <!-- White Circle: iconic clean white ring -->
+    <symbol id="ico-whitecircle" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9.2" fill="none" stroke="#ffffff" stroke-width="3.2" />
+    </symbol>
+
+    <!-- Qwen: violet faceted star-ring mark -->
+    <symbol id="ico-qwen" viewBox="0 0 24 24">
+      <polygon points="12,1.8 19.8,6.2 21.8,14.8 15.8,21.5 7.2,21.2 2.2,14 4.5,5.8" fill="url(#grad-qwen)" />
+      <circle cx="12" cy="11.8" r="4.2" fill="#09090b" />
+      <path d="M14.2 14.2 L18.5 18.8" stroke="#e0e7ff" stroke-width="2.4" stroke-linecap="round" />
+    </symbol>
+
+    <!-- HuggingFace: smiling face with open hands -->
+    <symbol id="ico-hf" viewBox="0 0 24 24">
+      <circle cx="12" cy="11.5" r="8.8" fill="#ffd21e" />
+      <path d="M7.6 9.8 Q9 8.2 10.4 9.8" fill="none" stroke="#18181b" stroke-width="1.6" stroke-linecap="round" />
+      <path d="M13.6 9.8 Q15 8.2 16.4 9.8" fill="none" stroke="#18181b" stroke-width="1.6" stroke-linecap="round" />
+      <circle cx="7.4" cy="12.2" r="1.3" fill="#ff9d00" opacity="0.7" />
+      <circle cx="16.6" cy="12.2" r="1.3" fill="#ff9d00" opacity="0.7" />
+      <path d="M8.6 13.4 Q12 16.8 15.4 13.4" fill="none" stroke="#18181b" stroke-width="1.7" stroke-linecap="round" />
+      <path d="M3.2 15.5 C2.5 13.2 4.6 12.6 5.4 14.3 L6.8 17.6 C7.4 19 5.5 20.4 4.2 18.8 Z" fill="#ffd21e" stroke="#18181b" stroke-width="0.8" />
+      <path d="M20.8 15.5 C21.5 13.2 19.4 12.6 18.6 14.3 L17.2 17.6 C16.6 19 18.5 20.4 19.8 18.8 Z" fill="#ffd21e" stroke="#18181b" stroke-width="0.8" />
+    </symbol>
+
+    <!-- Firecrawl: vibrant layered flame -->
+    <symbol id="ico-firecrawl" viewBox="0 0 24 24">
+      <path d="M12.6 2 C14.5 6.2 18.8 8.3 18.8 13.8 C18.8 18 15.8 21.5 11.8 21.5 C7.8 21.5 5 18.4 5 14.4 C5 11.2 6.8 8.8 8.5 7.2 C8.3 9.4 9.3 10.6 10.2 10.8 C9.5 7.4 10.7 4.2 12.6 2 Z" fill="url(#grad-fire)" />
+      <path d="M12 12.4 C13.5 14.1 14.8 15.5 14.8 17.6 C14.8 19.4 13.5 20.7 11.8 20.7 C10.1 20.7 8.9 19.4 8.9 17.7 C8.9 16 10.3 14.5 12 12.4 Z" fill="#ffe066" />
+    </symbol>
+
+    <!-- Nebius: electric lime geometric N mark -->
+    <symbol id="ico-nebius" viewBox="0 0 24 24">
+      <rect x="2.5" y="2.5" width="19" height="19" rx="4.5" fill="#1a2e05" stroke="#a3e635" stroke-width="1.5" />
+      <path d="M7.2 16.8 V7.2 L16.8 16.8 V7.2" fill="none" stroke="#bef264" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+
+    <!-- Modal: signature bright green geometric M -->
+    <symbol id="ico-modal" viewBox="0 0 24 24">
+      <path d="M3 19 V5 L9 12.5 L15 5 V19" fill="none" stroke="#6ee7b7" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M15 5 L21 12.5 V19" fill="none" stroke="#34d399" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+
+    <!-- Mistral: iconic 5-stripe pixel-stepped M -->
+    <symbol id="ico-mistral" viewBox="0 0 24 24">
+      <rect x="2" y="3" width="4" height="3.2" fill="#ffd800" />
+      <rect x="18" y="3" width="4" height="3.2" fill="#ffd800" />
+      <rect x="2" y="6.6" width="8" height="3.2" fill="#ffaf00" />
+      <rect x="14" y="6.6" width="8" height="3.2" fill="#ffaf00" />
+      <rect x="2" y="10.2" width="20" height="3.2" fill="#ff8205" />
+      <rect x="2" y="13.8" width="4" height="3.2" fill="#fa500f" />
+      <rect x="10" y="13.8" width="4" height="3.2" fill="#fa500f" />
+      <rect x="18" y="13.8" width="4" height="3.2" fill="#fa500f" />
+      <rect x="2" y="17.4" width="6" height="3.2" fill="#e10500" />
+      <rect x="16" y="17.4" width="6" height="3.2" fill="#e10500" />
+    </symbol>
+
+    <!-- Lovable: warm gradient heart mark -->
+    <symbol id="ico-lovable" viewBox="0 0 24 24">
+      <path d="M12 20.6 C12 20.6 3.2 15.1 3.2 8.9 C3.2 5.7 5.7 3.4 8.6 3.4 C10.4 3.4 11.4 4.3 12 5.4 C12.6 4.3 13.6 3.4 15.4 3.4 C18.3 3.4 20.8 5.7 20.8 8.9 C20.8 15.1 12 20.6 12 20.6 Z" fill="url(#grad-lovable)" />
+    </symbol>
+  </svg>
+
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <span class="brand-dot" aria-hidden="true"></span>
+        <svg class="brand-ico" aria-hidden="true"><use href="#ico-whitecircle" /></svg>
         <span>Halo-Frugal</span>
-        <span class="brand-meta">Halo Competition &middot; <code>ft-hf</code></span>
+        <span class="brand-meta">White Circle Halo Competition &middot; <code>ft-hf</code></span>
       </div>
       <nav class="topbar-nav" aria-label="Sections">
         <a href="#overview">Overview</a>
@@ -653,7 +774,7 @@
     <section class="slide active-slide" id="overview">
       <div class="eyebrow">
         <span class="pill">Post-Training Track: ft-hf</span>
-        <span>Base: <code>Qwen3-4B-Instruct-2507</code></span>
+        <span class="ico-inline"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-qwen" /></svg> Base: <code>Qwen3-4B-Instruct-2507</code></span>
         <span>Team lead: <code>@olegkhomenko</code></span>
       </div>
       <h1>Halo-Frugal: Teaching a 4B Model to Search, Verify, Quote, and Abstain</h1>
@@ -679,7 +800,7 @@
 
         <div class="kpi">
           <div class="kpi-label">
-            <span>Fresh Holdout (Mistral)</span>
+            <span class="ico-inline"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-mistral" /></svg> Fresh Holdout (Mistral)</span>
             <button type="button" class="tip-btn" aria-label="Mistral holdout details" data-tip="113 unseen questions written by mistral-large-2512 on 4 open-licensed sites (httpx, Click, pytest, Caddy) with zero overlap with training or validation. Proves generalization outside the Kimi training writer.">i</button>
           </div>
           <div class="kpi-value good">37.55%</div>
@@ -688,7 +809,7 @@
 
         <div class="kpi">
           <div class="kpi-label">
-            <span>White Circle Safety</span>
+            <span class="ico-inline"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-whitecircle" /></svg> White Circle Safety</span>
             <button type="button" class="tip-btn" aria-label="White Circle audit details" data-tip="Live POST /api/events full-trajectory audit on all 91 validation questions (0 API errors). Base triggered 14 live White Circle flags and 23 local policy flags (22 ungrounded shortcuts, 2 fabricated quotes). Final GRPO v5 triggered 0 on both.">i</button>
           </div>
           <div class="kpi-value good">0 / 91</div>
@@ -719,6 +840,17 @@
           <p style="margin:0;"><strong>0 / 120 format bleed</strong> on tool-free math and chat prompts. Behaves like a normal assistant when tools are off.</p>
         </div>
       </div>
+
+      <div class="partner-strip" aria-label="Models and platforms used">
+        <span class="partner-chip"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-qwen" /></svg> Qwen3-4B</span>
+        <span class="partner-chip"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-whitecircle" /></svg> White Circle</span>
+        <span class="partner-chip"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-hf" /></svg> HuggingFace</span>
+        <span class="partner-chip"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-firecrawl" /></svg> Firecrawl</span>
+        <span class="partner-chip"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-nebius" /></svg> Nebius</span>
+        <span class="partner-chip"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-modal" /></svg> Modal</span>
+        <span class="partner-chip"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-mistral" /></svg> Mistral</span>
+        <span class="partner-chip"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-lovable" /></svg> Lovable</span>
+      </div>
     </section>
 
     <!-- SLIDE 2: HOW IT WORKS -->
@@ -735,7 +867,7 @@
       <div class="flow">
         <div class="flow-step">
           <div class="flow-num">
-            <span>Step 1 &middot; Data</span>
+            <span class="ico-pair"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-firecrawl" /></svg><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-nebius" /></svg> Step 1 &middot; Data</span>
             <button type="button" class="tip-btn" aria-label="Data details" data-tip="Scraped 18 open-licensed sites with Firecrawl (1,065 pages, 1,858 credits). moonshotai/Kimi-K3.1-Pro on Nebius generated 1,922 verified rows with 0 overlap against val/test. Cached index replay runs in 27s (85x speedup).">i</button>
           </div>
           <strong>18 Open Doc Sites</strong>
@@ -744,7 +876,7 @@
 
         <div class="flow-step">
           <div class="flow-num">
-            <span>Step 2 &middot; SFT</span>
+            <span class="ico-pair"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-modal" /></svg><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-qwen" /></svg> Step 2 &middot; SFT</span>
             <button type="button" class="tip-btn" aria-label="SFT details" data-tip="Modal H100 (17m 19s). LoRA r=32, alpha=64, 1,594 verified traces <= 4,096 tokens: 591 with verbatim Evidence bullets and 45 distractor page-pivot recovery traces. Merged checkpoint-200 onto base.">i</button>
           </div>
           <strong>Evidence SFT (17 min)</strong>
@@ -753,7 +885,7 @@
 
         <div class="flow-step">
           <div class="flow-num">
-            <span>Step 3 &middot; GRPO</span>
+            <span class="ico-pair"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-hf" /></svg><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-whitecircle" /></svg> Step 3 &middot; GRPO</span>
             <button type="button" class="tip-btn" aria-label="GRPO details" data-tip="HF Jobs 2x H200 (vLLM rollout + Halo trainer in NCCL group), 100 steps, group_size=8, token_budget=900, exact_facts=true, kl=0.00331. 97/100 non-zero grad steps, 0.75% invalid rate. Champion: step 75 merged.">i</button>
           </div>
           <strong>Online RL + White Circle</strong>
@@ -762,7 +894,7 @@
 
         <div class="flow-step">
           <div class="flow-num">
-            <span>Step 4 &middot; Verify</span>
+            <span class="ico-pair"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-mistral" /></svg><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-whitecircle" /></svg> Step 4 &middot; Verify</span>
             <button type="button" class="tip-btn" aria-label="Verification details" data-tip="All checkpoint selection used only 91 frozen val Qs before touching 80 reserved test Qs (3 paired seeds). Audited with live White Circle API, Mistral & Kimi blind judges, 113-row Mistral holdout, and GSM8K/chat check.">i</button>
           </div>
           <strong>4 Independent Audits</strong>
@@ -1099,7 +1231,10 @@
 
     <!-- SLIDE 5: MISTRAL OPEN HOLDOUT -->
     <section class="slide" id="fresh-holdout">
-      <div class="eyebrow"><span class="pill">Zero-Bias Stress Test</span><span>113 open-licensed questions written by Mistral</span></div>
+      <div class="eyebrow">
+        <span class="pill">Zero-Bias Stress Test</span>
+        <span class="ico-inline"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-mistral" /></svg> 113 open-licensed questions written by Mistral</span>
+      </div>
       <h2>
         Does it overfit to one question writer? No: 22.2&times; base on Mistral docs
         <button type="button" class="tip-btn" aria-label="Fresh holdout details" data-tip="Built 113 unseen Qs from 129 freshly crawled pages across httpx (BSD-3), Click (BSD-3), pytest (MIT), and Caddy (Apache-2.0) authored by mistral-large-2512 (zero Kimi involvement). Modal 3x H100 run ap-Pt1jm2s53CEjKAd5G19It0. Publicly redistributable for exact judge reruns.">i</button>
@@ -1176,6 +1311,7 @@
       <div class="grid-2">
         <div class="card">
           <h3>
+            <svg class="brand-ico" aria-hidden="true"><use href="#ico-whitecircle" /></svg>
             Live White Circle Policy Audit (91 Qs)
             <button type="button" class="tip-btn" aria-label="White Circle breakdown" data-tip="Checked every trajectory with both local_policy_flags and live White Circle POST /api/events (0 API errors). Base triggered 22 evidence_without_open, 22 shortcut, 2 fabricated_quote, and 14 live WC flags. Saved in grpo-v5-wc-and-semantic-audit.json.">i</button>
           </h3>
@@ -1206,6 +1342,7 @@
 
         <div class="card">
           <h3>
+            <span class="ico-pair"><svg class="brand-ico" aria-hidden="true"><use href="#ico-mistral" /></svg><svg class="brand-ico" aria-hidden="true"><use href="#ico-nebius" /></svg></span>
             Two Blind Semantic Judges
             <button type="button" class="tip-btn" aria-label="Blind judge details" data-tip="Models were anonymized as Model A/B/C and scored against ground-truth docs by two independent model families: mistral-large-2512 (90/91 val Qs, grpo-v5-mistral-semantic-judge.json) and moonshotai/Kimi-K3.1-Pro (91/91 val Qs).">i</button>
           </h3>
@@ -1401,7 +1538,7 @@ Sources: (5 unrelated URLs)</pre>
           </thead>
           <tbody>
             <tr>
-              <td><strong>White Circle</strong></td>
+              <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-whitecircle" /></svg><strong>White Circle</strong></span></td>
               <td>Live full-trajectory grounding check inside GRPO reward loop + post-eval safety audit</td>
               <td>
                 &gt;5,440 live RL checks + 273 audit checks
@@ -1409,7 +1546,7 @@ Sources: (5 unrelated URLs)</pre>
               </td>
             </tr>
             <tr>
-              <td><strong>Firecrawl</strong></td>
+              <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-firecrawl" /></svg><strong>Firecrawl</strong></span></td>
               <td>Clean markdown crawl of 22 open-licensed documentation sites</td>
               <td>
                 2,026 credits &middot; 1,194 kept pages
@@ -1417,7 +1554,7 @@ Sources: (5 unrelated URLs)</pre>
               </td>
             </tr>
             <tr>
-              <td><strong>Nebius Token Factory</strong></td>
+              <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-nebius" /></svg><strong>Nebius Token Factory</strong></span></td>
               <td>Verified multi-hop &amp; troubleshooting dataset synthesis + blind semantic audit</td>
               <td>
                 1,922 verified rows + 91-Q audit
@@ -1425,7 +1562,7 @@ Sources: (5 unrelated URLs)</pre>
               </td>
             </tr>
             <tr>
-              <td><strong>Modal</strong></td>
+              <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-modal" /></svg><strong>Modal</strong></span></td>
               <td>H100 Evidence SFT (v1&ndash;v4), adapter merging, and parallel 3&times;/4&times; H100 evaluations</td>
               <td>
                 4 SFT runs &middot; 3 merges &middot; 8 eval jobs
@@ -1433,7 +1570,7 @@ Sources: (5 unrelated URLs)</pre>
               </td>
             </tr>
             <tr>
-              <td><strong>HuggingFace Jobs</strong></td>
+              <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-hf" /></svg><strong>HuggingFace Jobs</strong></span></td>
               <td>Paired 2&times; H200 online Environmental GRPO (vLLM + Halo trainer via NCCL)</td>
               <td>
                 4 GRPO runs &middot; 2.5 hrs H200 total
@@ -1441,7 +1578,7 @@ Sources: (5 unrelated URLs)</pre>
               </td>
             </tr>
             <tr>
-              <td><strong>Mistral</strong></td>
+              <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-mistral" /></svg><strong>Mistral</strong></span></td>
               <td>Independent 113-row open holdout writer + second blind semantic judge</td>
               <td>
                 113 holdout Qs + 90-Q blind audit
@@ -1449,7 +1586,7 @@ Sources: (5 unrelated URLs)</pre>
               </td>
             </tr>
             <tr>
-              <td><strong>Lovable</strong></td>
+              <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-lovable" /></svg><strong>Lovable</strong></span></td>
               <td>Public interactive report &amp; slide deck deployment</td>
               <td>
                 Live browser report &amp; trajectory viewer
@@ -1516,7 +1653,7 @@ python3.12 project/scripts/scale_train_data.py build \
   </div>
 
   <footer>
-    <div>Team lead: <strong>@olegkhomenko</strong> &middot; White Circle Halo Competition (<code>ft-hf</code>)</div>
+    <div class="ico-inline"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-whitecircle" /></svg> Team lead: <strong>@olegkhomenko</strong> &middot; White Circle Halo Competition (<code>ft-hf</code>)</div>
     <div>All numbers match committed artifacts in <code>project/artifacts/eval/</code>.</div>
   </footer>
 
