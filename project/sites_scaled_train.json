@@ -1,0 +1,203 @@
+{
+  "license_policy": "open-licensed documentation only (MIT, Apache-2.0, BSD-3-Clause, CC-BY-4.0, PostgreSQL)",
+  "exclude_segments": [
+    "changelog",
+    "blog",
+    "blogs",
+    "news",
+    "careers",
+    "legal",
+    "privacy",
+    "release-notes",
+    "releases"
+  ],
+  "target_quotas": {
+    "exact_parameter": 35,
+    "multi_hop": 30,
+    "troubleshooting": 24,
+    "abstention": 16
+  },
+  "batch_pages": 6,
+  "batch_cap": {
+    "exact_parameter": 6,
+    "multi_hop": 5,
+    "troubleshooting": 4,
+    "abstention": 3
+  },
+  "sites": [
+    {
+      "domain": "llm-inference",
+      "site": "vllm",
+      "root_url": "https://docs.vllm.ai",
+      "page_limit": 70,
+      "license": "Apache-2.0",
+      "repo": "vllm-project/vllm",
+      "seed_from_raw": true
+    },
+    {
+      "domain": "data-vector",
+      "site": "duckdb",
+      "root_url": "https://duckdb.org/docs",
+      "page_limit": 70,
+      "license": "MIT",
+      "repo": "duckdb/duckdb-web",
+      "seed_from_raw": true
+    },
+    {
+      "domain": "python-tooling",
+      "site": "fastapi",
+      "root_url": "https://fastapi.tiangolo.com",
+      "page_limit": 70,
+      "license": "MIT",
+      "repo": "fastapi/fastapi",
+      "seed_from_raw": true
+    },
+    {
+      "domain": "python-tooling",
+      "site": "uv",
+      "root_url": "https://docs.astral.sh/uv",
+      "page_limit": 70,
+      "include_prefixes": ["/uv"],
+      "license": "Apache-2.0 OR MIT",
+      "repo": "astral-sh/uv",
+      "seed_from_raw": true
+    },
+    {
+      "domain": "cloud-compute",
+      "site": "cloudflare-workers",
+      "root_url": "https://developers.cloudflare.com/workers",
+      "page_limit": 70,
+      "include_prefixes": ["/workers"],
+      "license": "CC-BY-4.0 / MIT",
+      "repo": "cloudflare/cloudflare-docs",
+      "seed_from_raw": true
+    },
+    {
+      "domain": "databases",
+      "site": "neon",
+      "root_url": "https://neon.com/docs",
+      "page_limit": 70,
+      "include_prefixes": ["/docs"],
+      "license": "Apache-2.0",
+      "repo": "neondatabase/website",
+      "seed_from_raw": true
+    },
+    {
+      "domain": "databases",
+      "site": "supabase",
+      "root_url": "https://supabase.com/docs",
+      "page_limit": 70,
+      "include_prefixes": ["/docs"],
+      "license": "Apache-2.0",
+      "repo": "supabase/supabase",
+      "seed_from_raw": true
+    },
+    {
+      "domain": "llm-inference",
+      "site": "transformers",
+      "root_url": "https://huggingface.co/docs/transformers",
+      "page_limit": 60,
+      "include_prefixes": ["/docs/transformers"],
+      "license": "Apache-2.0",
+      "repo": "huggingface/transformers"
+    },
+    {
+      "domain": "llm-inference",
+      "site": "trl",
+      "root_url": "https://huggingface.co/docs/trl",
+      "page_limit": 60,
+      "include_prefixes": ["/docs/trl"],
+      "license": "Apache-2.0",
+      "repo": "huggingface/trl"
+    },
+    {
+      "domain": "python-tooling",
+      "site": "django",
+      "root_url": "https://docs.djangoproject.com/en/stable",
+      "page_limit": 60,
+      "include_prefixes": ["/en/stable"],
+      "license": "BSD-3-Clause",
+      "repo": "django/django"
+    },
+    {
+      "domain": "python-tooling",
+      "site": "typer",
+      "root_url": "https://typer.tiangolo.com",
+      "page_limit": 60,
+      "license": "MIT",
+      "repo": "fastapi/typer"
+    },
+    {
+      "domain": "databases",
+      "site": "clickhouse",
+      "root_url": "https://clickhouse.com/docs",
+      "page_limit": 60,
+      "include_prefixes": ["/docs"],
+      "license": "Apache-2.0",
+      "repo": "ClickHouse/clickhouse-docs"
+    },
+    {
+      "domain": "databases",
+      "site": "postgresql",
+      "root_url": "https://www.postgresql.org/docs/current",
+      "page_limit": 60,
+      "include_prefixes": ["/docs/current"],
+      "license": "PostgreSQL",
+      "repo": "postgres/postgres"
+    },
+    {
+      "domain": "data-vector",
+      "site": "lancedb",
+      "root_url": "https://lancedb.github.io/lancedb",
+      "page_limit": 60,
+      "include_prefixes": ["/lancedb"],
+      "license": "Apache-2.0",
+      "repo": "lancedb/lancedb"
+    },
+    {
+      "domain": "data-vector",
+      "site": "pyarrow",
+      "root_url": "https://arrow.apache.org/docs/python",
+      "page_limit": 60,
+      "include_prefixes": ["/docs/python"],
+      "license": "Apache-2.0",
+      "repo": "apache/arrow"
+    },
+    {
+      "domain": "cloud-compute",
+      "site": "docker",
+      "root_url": "https://docs.docker.com/reference",
+      "page_limit": 60,
+      "include_prefixes": ["/reference"],
+      "license": "Apache-2.0",
+      "repo": "docker/docs"
+    },
+    {
+      "domain": "cloud-compute",
+      "site": "prometheus",
+      "root_url": "https://prometheus.io/docs/prometheus/latest",
+      "page_limit": 60,
+      "include_prefixes": ["/docs/prometheus/latest"],
+      "license": "Apache-2.0",
+      "repo": "prometheus/docs"
+    },
+    {
+      "domain": "payments",
+      "site": "better-auth",
+      "root_url": "https://www.better-auth.com/docs",
+      "page_limit": 60,
+      "include_prefixes": ["/docs"],
+      "license": "MIT",
+      "repo": "better-auth/better-auth"
+    },
+    {
+      "domain": "mobile-analytics",
+      "site": "opentelemetry",
+      "root_url": "https://opentelemetry.io/docs",
+      "page_limit": 60,
+      "include_prefixes": ["/docs"],
+      "license": "Apache-2.0",
+      "repo": "open-telemetry/opentelemetry.io"
+    }
+  ]
+}
