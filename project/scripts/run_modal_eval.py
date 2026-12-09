@@ -49,15 +49,26 @@ def score(checkpoints: dict[str, str], seeds: list[int], split: str, base_overri
                     finally:
                         completer.close()
                     ckpt_path = Path(checkpoint)
-                    weights = sorted(ckpt_path.glob("adapter_model*.safetensors"))
-                    metadata["model_artifact"] = {
-                        "checkpoint_path": str(ckpt_path),
-                        "kind": "adapter",
-                        "base_override": base_override,
-                        "adapter_sha256": {
-                            p.name: eval_model.file_digest(p) for p in [ckpt_path / "adapter_config.json", *weights]
-                        },
-                    }
+                    is_adapter = (ckpt_path / "adapter_config.json").is_file()
+                    if is_adapter:
+                        weights = sorted(ckpt_path.glob("adapter_model*.safetensors"))
+                        metadata["model_artifact"] = {
+                            "checkpoint_path": str(ckpt_path),
+                            "kind": "adapter",
+                            "base_override": base_override,
+                            "adapter_sha256": {
+                                p.name: eval_model.file_digest(p) for p in [ckpt_path / "adapter_config.json", *weights]
+                            },
+                        }
+                    else:
+                        weights = sorted(ckpt_path.glob("model*.safetensors"))
+                        metadata["model_artifact"] = {
+                            "checkpoint_path": str(ckpt_path),
+                            "kind": "merged",
+                            "merged_sha256": {
+                                p.name: eval_model.file_digest(p) for p in [ckpt_path / "config.json", *weights]
+                            },
+                        }
                     metadata["scorer_sha256"] = {
                         path.name: eval_model.file_digest(path)
                         for path in (
@@ -114,6 +125,8 @@ def main() -> int:
                         help="validation-only label=path pairs for local PEFT adapters")
     parser.add_argument("--merged-base-rel", default="",
                         help="validation-only path under /mnt/halo for a merged base checkpoint")
+    parser.add_argument("--merged-candidate-rel", default="",
+                        help="path under /mnt/halo for a standalone merged nominated checkpoint")
     parser.add_argument("--skip-base", action="store_true",
                         help="validation-only: omit base model when comparing adapters")
     parser.add_argument("--parallel-validation", action="store_true")
@@ -129,8 +142,8 @@ def main() -> int:
         parser.error("use --evidence-sft-step together with --evidence-sft-run")
     if (args.named_adapter or args.merged_base_rel or args.skip_base) and args.split != "val":
         parser.error("--named-adapter, --merged-base-rel, and --skip-base are for validation only")
-    if args.split == "test" and int(args.sft) + int(args.local_adapter is not None) != 1:
-        parser.error("test requires exactly one nominated adapter")
+    if args.split == "test" and int(args.sft) + int(args.local_adapter is not None) + int(bool(args.merged_candidate_rel)) != 1:
+        parser.error("test requires exactly one nominated adapter or merged candidate")
     if args.parallel_validation and args.split != "val":
         parser.error("run the public comparison as paired runs on one H100")
     if args.parallel_pairs and (args.split != "test" or len(args.seed) != 3 or len(set(args.seed)) != 3):
@@ -168,7 +181,11 @@ def main() -> int:
         for name in ("adapter_config.json", "adapter_model.safetensors"):
             image = image.add_local_file(adapter_dir / name, f"/named-adapters/{label}/{name}")
         checkpoints[label] = f"/named-adapters/{label}"
-    base_override = str(CACHE / args.merged_base_rel) if args.merged_base_rel else ""
+    if args.merged_candidate_rel:
+        checkpoints["grpo_v5_merged"] = str(CACHE / args.merged_candidate_rel)
+    base_override = str(CACHE / args.merged_base_rel) if args.merged_base_rel else (
+        str(CACHE / args.merged_candidate_rel) if args.merged_candidate_rel else ""
+    )
 
     app = modal.App("halo-frugal-compare")
     volume = modal.Volume.from_name("halo-frugal").with_mount_options(read_only=True)

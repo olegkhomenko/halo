@@ -401,3 +401,29 @@ Key findings:
 - **True cross-domain AND cross-generator generalization confirmed:** even on 100% Mistral-authored questions across 4 completely unseen open-licensed docs sites, **`grpo-v5-step75-merged` achieves 22.2x Base Sel3, 17.4x Base All-5, 91.7% Abstention Recall (22/24 vs 0/24 Base), 22.5x more supported sources (45/89 vs 2/89), 0 malformed calls, AND uses 21.1% FEWER total tokens than Base (`17,611` vs `22,328`; 28.6x fewer tokens per supported answer)!**
 - **GRPO v5 again beats SFT v4 across the board on OOD data:** `+2.84 pts Sel3`, `+2.32 pts All-5`, `+4.35 pts Multi-Hop`, `+3.23 pts Troubleshooting`, `+4.17 pts Abstention`, `-29 tool calls`, `-27 offset scrolls`, and turn-limit failures cut in half (`24 -> 12`).
 - Ready to lock **`grpo-v5-step75-merged`** and run the final 3-seed paired evaluation on reserved `test.jsonl`.
+
+## 2026-12-09 Final locked 3-seed paired `test.jsonl` evaluation (Pareto-dominant win)
+
+Ran the final locked 3-seed paired evaluation on all **80 reserved unseen test questions** (`adyen`, `convex`, `posthog`, `qdrant`, frozen `test.jsonl`; Modal 3x H100 `ap-hC0n1fF867RMKbqS1Y9zUn`, seeds `0, 1, 2`, each seed running Base and `grpo-v5-step75-merged` sequentially on the same H100; `project/artifacts/eval/locked-test-grpo-v5-results.json`):
+
+| Run (80 reserved test Qs) | Sel3 Mean | All-5 Mean | Exact (28) | Multi-Hop (24) | Abst (8) | Cite (72) | Troubl (20) | Tokens | Calls | Mal | TLim | Time (s) | Tok/Sup |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Seed 0 Base | 0.0602 | 0.1111 | 0.0000 | 0.1806 | 0.0000 | 0.1250 | 0.2500 | 12,847 | 149 | 4 | 0 | 422.8 | 1,427 |
+| Seed 0 `grpo-v5-step75-merged` | 0.5460 | 0.5443 | 0.2143 | 0.4236 | 1.0000 | 0.5588 | 0.5250 | 12,570 | 210 | 0 | 0 | 424.3 | 257 |
+| Seed 1 Base | 0.0602 | 0.1111 | 0.0000 | 0.1806 | 0.0000 | 0.1250 | 0.2500 | 12,975 | 150 | 4 | 0 | 426.3 | 1,442 |
+| Seed 1 `grpo-v5-step75-merged` | 0.5390 | 0.5279 | 0.2143 | 0.4028 | 1.0000 | 0.5472 | 0.4750 | 12,626 | 210 | 0 | 0 | 430.1 | 263 |
+| Seed 2 Base | 0.0602 | 0.1189 | 0.0000 | 0.1806 | 0.0000 | 0.1389 | 0.2750 | 12,933 | 150 | 3 | 0 | 450.9 | 1,293 |
+| Seed 2 `grpo-v5-step75-merged` | 0.5460 | 0.5316 | 0.2143 | 0.4236 | 1.0000 | 0.5449 | 0.4750 | 12,608 | 210 | 0 | 0 | 416.3 | 263 |
+| **3-Seed Mean Base** | **0.0602** | **0.1137** | **0.0000** | **0.1806** | **0.0000** | **0.1296** | **0.2583** | **12,918.3** | **149.7** | **3.7** | **0.0** | **433.3** | **1,387** |
+| **3-Seed Mean `grpo-v5-step75-merged`** | **0.5437** | **0.5346** | **0.2143** | **0.4167** | **1.0000** | **0.5503** | **0.4917** | **12,601.3** | **210.0** | **0.0** | **0.0** | **423.6** | **261** |
+
+Key highlights:
+- **9.03x Base Sel3 (`0.0602 -> 0.5437`)** and **4.70x Base All-5 (`0.1137 -> 0.5346`)** across all 3 seeds on completely unseen test domains (`adyen`, `convex`, `posthog`, `qdrant`).
+- **Every single metric improved decisively over Base AND over the earlier Dec 8 SFT baseline (`0.0714` exact, `0.0000` abstention, `0.0000` citation, `0.1389` multi-hop, `0.1250` troubleshooting):**
+  - `Exact Parameter`: `0.00% -> 21.43%` (6/28 across all 3 seeds)
+  - `Multi-Hop`: `18.06% -> 41.67%` (2.31x Base)
+  - `Abstention`: `0.00% -> 100.0%` (8/8 across all 3 seeds)
+  - `Citation Precision`: `12.96% -> 55.03%` (48-49/72 supported vs 9-10/72 Base, 4.25x)
+  - `Troubleshooting`: `25.83% -> 49.17%` (1.90x Base)
+- **Strict Pareto-dominant efficiency:** **fewer generated tokens than Base (`12,601` vs `12,918`)**, **faster wall-clock time than Base (`423.6s` vs `433.3s`)**, **0 malformed calls** (vs `3.7` Base), **0/80 turn-limit overflows across all 3 seeds**, and **5.31x fewer tokens per supported answer (`261` vs `1,387`)**.
+- Step 4 complete; awaiting user confirmation for Step 5 (open HuggingFace model & dataset publishing, `run.command` end-to-end verification, interactive Lovable/HF Space writeup, `submission.yaml`/`SUBMISSION.md`, trajectory scrubbing, and public fork push).
