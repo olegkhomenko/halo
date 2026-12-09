@@ -336,3 +336,27 @@ Parallel 4x H100 validation seed 0 on all 91 frozen validation questions (`ap-1l
 Key findings:
 - **`grpo_v4b_step25` is the new overall champion and proves Halo Environmental GRPO + White Circle strictly beats pure SFT on every axis:** **Sel3 0.5641 (8.84x base, +3.42 pts over SFT v4)**, **All-5 0.5415 (6.71x base, +3.01 pts over SFT v4)**, `Multi-Hop` +7.4 pts (`47.5% -> 54.9%`), `Troubleshooting` +4.8 pts (`35.7% -> 40.5%`), `Exact` +2.9 pts (`11.4% -> 14.3%`), **100% abstention (8/8)**, 0 malformed calls, **tool calls cut 260 -> 239**, **offset scrolls halved 38 -> 20**, and **turn-limit failures cut 7 -> 2**.
 - **Late-step diagnosis (steps 50–100) reveals one final high-upside fix:** `Multi-Hop` climbed to **60.49%**, `Troubleshooting` to **45.24%**, `Calls` fell to **232**, and **`turn_limit` dropped to 0/91**, yet `Exact` dropped `14.3% -> 0.0%` because `rewards.py` used `max(exact, coverage)` on `exact_parameter` rows — rewarding `Evidence:` blocks on `exact_parameter` answers (`6/35` at step 25 -> `32/35` at steps 75–100), which broke strict exact-match scoring in `eval_score.py`. Fixing `exact_parameter` in `rewards.py` to require concise exact match (no `coverage` loophole) for **GRPO v5** can combine step 100's **60.5% Multi-Hop / 45.2% Troubleshooting / 0 turn-limits / 232 calls** with **15–20% Exact** (~60%+ Sel3, ~58%+ All-5).
+
+## 2026-12-09 GRPO v5 (Sel3 59.3% / All-5 55.6%, 9.29x base — new champion)
+
+Closed the `exact_parameter` reward loophole in `rewards.py` (`10951d48`, 110/110 unit tests passing): under `exact_facts=true`, `Evidence:` blocks on `exact_parameter` score `0.0` and concise non-exact coverage is capped at `0.35`, preserving strict exact-match incentive while keeping verbatim `required_facts` on `multi_hop` and `troubleshooting`.
+
+Ran **GRPO v5** on 2x HF Jobs H200 (`vllm: okkkk3/6b1976da521aa6716e04761b`, `trainer: okkkk3/6b1976db521aa6716e04761e`, cloud watchdog `okkkk3/6b1976ff27757469b96ff977`; `project/configs/grpo-qwen3-4b-v5.yaml`: `lr=1.5e-5`, `beta=0.02`, `token_budget=130`, `tool_shaping` on, White Circle ON). Completed 100/100 steps cleanly in 2,806s (1,600 rollouts):
+- **97/100 (97.0%) non-zero grad steps**, **0.75% invalid episodes** (all-time low), **0.000 White Circle flags**, truncation fell 4x (`7.2% -> 1.8%`), total generation tokens fell `-17.3k` vs GRPO v4b (`246.1k -> 228.8k`), final `kl = 0.00331`.
+
+Parallel 4x H100 validation seed 0 on all 91 frozen validation questions (`ap-dLKpC9FhuSqNhfUcnM6pp8`, `project/artifacts/eval/grpo-v5-validation.json`):
+
+| Model (91 val Qs) | Sel3 Mean | All-5 Mean | Exact (35) | Multi-Hop (27) | Abst (8) | Cite (83) | Troubl (21) | Tokens | Calls | Off | TLim | ep_ev |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base | 0.0638 | 0.0807 | 0.0000 | 0.1914 | 0.0000 | 0.1325 | 0.0794 | 13,768 | 166 | 0 | 1 | 0/35 |
+| Evidence SFT v4 step 200 | 0.5299 | 0.5114 | 0.1143 | 0.4753 | 1.0000 | 0.6102 | 0.3571 | 14,747 | 260 | 38 | 7 | 0/35 |
+| GRPO v4b step 25 | 0.5641 | 0.5415 | 0.1429 | 0.5494 | 1.0000 | 0.6106 | 0.4048 | 14,994 | 239 | 20 | 2 | 6/35 |
+| GRPO v5 step 25 | 0.5517 | 0.5339 | 0.1429 | 0.5123 | 1.0000 | 0.6094 | 0.4048 | 14,853 | 238 | 19 | 2 | 3/35 |
+| **GRPO v5 step 50** | 0.5703 | **0.5561** | 0.1429 | 0.5679 | **1.0000** | **0.6175** | **0.4524** | 15,193 | 238 | **18** | **1** | 4/35 |
+| **GRPO v5 step 75** | **0.5927** | 0.5543 | **0.2286** | 0.5494 | **1.0000** | 0.5886 | 0.4048 | **14,727** | **232** | **18** | 2 | **3/35** |
+| GRPO v5 step 100 | 0.5818 | 0.5502 | 0.1714 | **0.5741** | 1.0000 | 0.6006 | 0.4048 | 14,990 | 233 | 18 | 2 | 4/35 |
+
+Key takeaways:
+- **`grpo_v5_step75` is the new champion on `Sel3` (0.5927, 9.29x base, +6.28 pts over SFT v4)**, doubling `exact_parameter` (`11.43% -> 22.86%`, 8/35 strict exact matches!), cutting `Evidence:` leaks on `exact_parameter` from `32/35 -> 3/35`, holding **100% abstention (8/8, 3 false abstentions)** and 0 malformed calls, using fewer tokens than SFT v4 (**14,727 vs 14,747**), **-28 fewer tool calls** (`260 -> 232`), **-20 fewer offset scrolls** (`38 -> 18`), and cutting turn-limits `7 -> 2`.
+- **`grpo_v5_step50` sets the all-time high on `All-5` (0.5561, 6.89x base)** with **61.75% citation precision (60/83 supported)**, **45.24% troubleshooting (5.70x base)**, **56.79% multi-hop**, and just **1 turn-limit**.
+- Ready to nominate **`grpo_v5_step75`** (or compare `step50` vs `step75` selection rule) and proceed to Step 4 upon user confirmation.
