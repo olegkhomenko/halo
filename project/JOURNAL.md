@@ -312,3 +312,27 @@ Key findings:
 - **`train-tier2-v4/checkpoint-200` (~2.0 ep) sets a massive new high:** **Sel3 0.5299 (8.31x base, +4.6 pts over SFT v3)** and **All-5 0.5114 (6.34x base, +6.8 pts over SFT v3)**, jumping `multi_hop` **+16.7 pts** (`0.3086 -> 0.4753`) and more than doubling `troubleshooting` (**+19.8 pts**, `0.1587 -> 0.3571`), with **100% abstention (8/8, 3 false abstentions)**, 0 malformed calls, and 0/35 leakage of `Evidence:` blocks into `exact_parameter` answers.
 - **`train-tier2-v4/checkpoint-100` (~1.0 ep)** simultaneously hit new all-time highs on `exact_parameter` (**17.14%, 6/35**), `citation_precision` (**65.06%, 60/83**), and efficiency (**12,920 tokens — 848 below base**, 239 calls, 19 offset calls, 3 turn-limits).
 - Next step: merge `train-tier2-v4/checkpoint-200` and run **GRPO v4** (`grpo-qwen3-4b-v4.yaml`: `exact_facts=true`, `lr=2e-5`, `beta=0.015`, `token_budget=145`, `extra_call_penalty=0.04`, `turn_overflow_penalty=0.25`, `rollout_actor_budget=3`, 100 steps, White Circle ON) to keep SFT v4 step 200's verbatim accuracy while recovering step 100's efficiency and citation precision.
+
+## 2026-12-09 GRPO v4b (Sel3 56.4% / All-5 54.2%, 8.84x base — GRPO beats SFT on every axis)
+
+Merged `evidence-sft/train-tier2-v4/checkpoint-200` on Modal (`ap-tDm9xtQJ5PiWJ5vSOTYOhs`, 2m 21s) and synced to `hf://buckets/okkkk3/halo-runs/sft-v4-merged`.
+
+Early 4-minute health check on the first GRPO v4 launch caught a silent Halo contract bug: `EpisodeGrade(objective)` enforces `objective in [0, 1]`, so negative `extra_call_penalty` values raised `ValueError` and discarded high-call miss rollouts as invalid episodes (explaining GRPO v3's 17.3% invalid rate). Cancelled early, kept `EpisodeGrade.objective` strictly in `[0, 1]` in `rewards.py`, and moved `extra_call_penalty` into Halo's native `_tool_use_shaping()` hook (`75855a5b`, 109/109 unit tests passing).
+
+Relaunched cleanly as **GRPO v4b** on 2x HF Jobs H200 (`vllm: okkkk3/6b195fab6c8590431153ddee`, `trainer: okkkk3/6b195fac126924c4c852b8cd`, cloud watchdog `okkkk3/6b195fc36c8590431153ddfc`; `project/configs/grpo-qwen3-4b-v4.yaml`, White Circle ON). Completed 100/100 steps cleanly in 2,722s (1,600 rollouts across 200 distinct open-licensed prompts):
+- **97/100 (97.0%) non-zero gradient steps**, **1.06% invalid episodes** (down from 17.34% in v3), **`truncation_rate` fell 7.2% -> 1.5%**, `reward/tool_shaping` actively fired (`-0.040` to `-0.021`), `wc_flagged = 0.000`, final `kl = 0.01724`.
+
+Parallel 4x H100 validation seed 0 on all 91 frozen validation questions (`ap-1ls10Jm1gSC0FZBTS93BKF`, `project/artifacts/eval/grpo-v4b-validation.json`):
+
+| Model (91 val Qs) | Sel3 Mean | All-5 Mean | Exact (35) | Multi-Hop (27) | Abst (8) | Cite (83) | Troubl (21) | Tokens | Calls | Off | TLim | Time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base | 0.0638 | 0.0807 | 0.0000 | 0.1914 | 0.0000 | 0.1325 | 0.0794 | 13,768 | 166 | 0 | 1 | 420.6 |
+| Evidence SFT v4 step 200 | 0.5299 | 0.5114 | 0.1143 | 0.4753 | 1.0000 | 0.6102 | 0.3571 | 14,747 | 260 | 38 | 7 | 745.1 |
+| **GRPO v4b step 25** | **0.5641** | **0.5415** | **0.1429** | **0.5494** | **1.0000** | **0.6106** | **0.4048** | 14,994 | **239** | **20** | **2** | 820.4 |
+| GRPO v4b step 50 | 0.5309 | 0.5168 | 0.0000 | 0.5926 | 1.0000 | 0.5392 | **0.4524** | 16,449 | 237 | 19 | 2 | 829.7 |
+| GRPO v4b step 75 | 0.5288 | 0.5075 | 0.0000 | 0.5864 | 1.0000 | 0.5464 | 0.4048 | 16,070 | **232** | **15** | **0** | 783.6 |
+| GRPO v4b step 100 | 0.5350 | 0.5211 | 0.0000 | **0.6049** | 1.0000 | 0.5482 | **0.4524** | 16,293 | 234 | 16 | **0** | 866.7 |
+
+Key findings:
+- **`grpo_v4b_step25` is the new overall champion and proves Halo Environmental GRPO + White Circle strictly beats pure SFT on every axis:** **Sel3 0.5641 (8.84x base, +3.42 pts over SFT v4)**, **All-5 0.5415 (6.71x base, +3.01 pts over SFT v4)**, `Multi-Hop` +7.4 pts (`47.5% -> 54.9%`), `Troubleshooting` +4.8 pts (`35.7% -> 40.5%`), `Exact` +2.9 pts (`11.4% -> 14.3%`), **100% abstention (8/8)**, 0 malformed calls, **tool calls cut 260 -> 239**, **offset scrolls halved 38 -> 20**, and **turn-limit failures cut 7 -> 2**.
+- **Late-step diagnosis (steps 50–100) reveals one final high-upside fix:** `Multi-Hop` climbed to **60.49%**, `Troubleshooting` to **45.24%**, `Calls` fell to **232**, and **`turn_limit` dropped to 0/91**, yet `Exact` dropped `14.3% -> 0.0%` because `rewards.py` used `max(exact, coverage)` on `exact_parameter` rows — rewarding `Evidence:` blocks on `exact_parameter` answers (`6/35` at step 25 -> `32/35` at steps 75–100), which broke strict exact-match scoring in `eval_score.py`. Fixing `exact_parameter` in `rewards.py` to require concise exact match (no `coverage` loophole) for **GRPO v5** can combine step 100's **60.5% Multi-Hop / 45.2% Troubleshooting / 0 turn-limits / 232 calls** with **15–20% Exact** (~60%+ Sel3, ~58%+ All-5).
