@@ -142,3 +142,19 @@ class EvidenceSftTests(unittest.TestCase):
             saved = run_modal_evidence_sft.run_training(destination, config_text)
         self.assertEqual(saved, destination / "recipe.yaml")
         self.assertEqual(saved.read_text(), config_text)
+
+    def test_verbatim_evidence_includes_missing_backticked_facts_for_troubleshooting(self) -> None:
+        row = {
+            **self.record,
+            "question_type": "troubleshooting",
+            "answer": "Set the timeout option to 30 seconds.",
+            "required_facts": ["default timeout of 30 seconds"],
+            "gold_quotes": [{"url": URL, "quote": QUOTE}],
+        }
+        trace = prepare_evidence_sft.build_trace(row, self.index, verbatim_evidence=True)
+        final_answer = trace["messages"][-1]["content"]
+        self.assertIn(f"Evidence:\n- {QUOTE}", final_answer)
+        self.assertIn(f"Sources: {URL}", final_answer)
+        # exact_parameter stays concise without Evidence block
+        exact_trace = prepare_evidence_sft.build_trace(self.record, self.index, verbatim_evidence=True)
+        self.assertNotIn("Evidence:", exact_trace["messages"][-1]["content"])

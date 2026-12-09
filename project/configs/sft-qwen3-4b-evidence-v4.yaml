@@ -1,0 +1,47 @@
+# Evidence-grounded SFT v4 on the Tier-2 open-licensed corpus with verbatim evidence quoting
+# (for multi-hop & troubleshooting) and rank-#2..#5 distractor page-pivot + selective-citation traces.
+# Effective batch size 16 (2 x 8) x 300 steps ~= 3.0 epochs with cosine LR and 15-step warmup.
+# Saves checkpoints at steps 100 (~1.0 ep), 200 (~2.0 ep), and 300 (~3.0 ep) for validation selection.
+
+model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+
+dataset: project/artifacts/scaled/evidence_sft_v4.jsonl
+conversation_field: messages
+tools_field: tools
+assistant_message_template: "<|im_start|>assistant\n"
+test_size: 0.01
+
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+max_steps: 300
+learning_rate: 8.0e-05
+lr_scheduler_type: cosine
+warmup_steps: 15
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+max_length: 4096
+packing: false
+
+output_dir: project/artifacts/train/sft-qwen3-4b-evidence-v4
+save_strategy: steps
+save_steps: 100
+save_only_model: true
+save_total_limit: 4
+logging_steps: 5
+logging_first_step: true
+report_to: "none"
+eval_strategy: "no"
+dataloader_num_workers: 2

@@ -318,7 +318,15 @@ def cmd_generate(cfg: dict[str, Any], sites_filter: set[str] | None, workers: in
     return 0
 
 
-def cmd_build(cfg: dict[str, Any], release_dir: Path, include_frozen_train: bool) -> int:
+def cmd_build(
+    cfg: dict[str, Any],
+    release_dir: Path,
+    include_frozen_train: bool,
+    *,
+    verbatim_evidence: bool = False,
+    pivot_recovery: bool = False,
+    output_name: str = "evidence_sft_v3.jsonl",
+) -> int:
     """Deduplicate against val/test/gate, build scaled BM25+hybrid index, and replay evidence SFT traces."""
     entries = list(cfg["sites"])
     _reject_eval_overlap(entries)
@@ -387,7 +395,14 @@ def cmd_build(cfg: dict[str, Any], release_dir: Path, include_frozen_train: bool
     traces = []
     for i, row in enumerate(kept_rows, 1):
         try:
-            traces.append(build_trace(row, index_dir))
+            traces.append(
+                build_trace(
+                    row,
+                    index_dir,
+                    verbatim_evidence=verbatim_evidence,
+                    pivot_recovery=pivot_recovery,
+                )
+            )
         except (UnreachableEvidence, ValueError) as exc:
             excluded[str(exc)] += 1
         else:
@@ -395,10 +410,13 @@ def cmd_build(cfg: dict[str, Any], release_dir: Path, include_frozen_train: bool
         if i % 200 == 0:
             print(f"[build] Replayed {i}/{len(kept_rows)} -> {len(traces)} traces", flush=True)
 
-    traces_path = ARTIFACTS_SCALED / "evidence_sft_v3.jsonl"
+    traces_path = ARTIFACTS_SCALED / output_name
     payload = "".join(json.dumps(trace, ensure_ascii=False) + "\n" for trace in traces).encode("utf-8")
     traces_path.write_bytes(payload)
     summary = {
+        "output": output_name,
+        "verbatim_evidence": verbatim_evidence,
+        "pivot_recovery": pivot_recovery,
         "rows_total": len(kept_rows),
         "overlaps_dropped": overlaps,
         "indexed_pages": len(all_docs),
@@ -408,7 +426,8 @@ def cmd_build(cfg: dict[str, Any], release_dir: Path, include_frozen_train: bool
         "sha256": hashlib.sha256(payload).hexdigest(),
         "sites": dict(Counter(r["site"] for r in kept_rows)),
     }
-    (ARTIFACTS_SCALED / "build_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    summary_name = f"build_summary_{Path(output_name).stem}.json" if output_name != "evidence_sft_v3.jsonl" else "build_summary.json"
+    (ARTIFACTS_SCALED / summary_name).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2), flush=True)
     return 0
 
@@ -430,6 +449,9 @@ def main(argv: list[str] | None = None) -> int:
     p_build = sub.add_parser("build")
     p_build.add_argument("--release-dir", type=Path, default=DEFAULT_RELEASE)
     p_build.add_argument("--include-frozen-train", action="store_true")
+    p_build.add_argument("--verbatim-evidence", action="store_true")
+    p_build.add_argument("--pivot-recovery", action="store_true")
+    p_build.add_argument("--output-name", default="evidence_sft_v3.jsonl")
 
     args = parser.parse_args(argv)
     cfg = _load_config()
@@ -439,7 +461,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "generate":
         filt = {s.strip() for s in args.sites.split(",") if s.strip()} or None
         return cmd_generate(cfg, filt, args.workers, args.seed)
-    return cmd_build(cfg, args.release_dir, args.include_frozen_train)
+    return cmd_build(
+        cfg,
+        args.release_dir,
+        args.include_frozen_train,
+        verbatim_evidence=args.verbatim_evidence,
+        pivot_recovery=args.pivot_recovery,
+        output_name=args.output_name,
+    )
 
 
 if __name__ == "__main__":

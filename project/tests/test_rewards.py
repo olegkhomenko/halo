@@ -559,6 +559,36 @@ class RewardTests(unittest.TestCase):
         )
         self.assertAlmostEqual(empty_miss_four.reward, -0.08)
 
+    def test_exact_facts_matches_verbatim_backticks_for_troubleshooting(self) -> None:
+        record = {
+            **_answerable(),
+            "question_type": "troubleshooting",
+            "answer": "Use the setup option.",
+            "required_facts": ["`eventHandler` option"],
+        }
+        paraphrased = score_episode(
+            record,
+            "Use the eventHandler option.",
+            tool_calls=2,
+            total_tokens=40,
+            opened_urls=[URL],
+            pages_by_url=PAGES,
+            white_circle=False,
+            exact_facts=True,
+        )
+        verbatim = score_episode(
+            record,
+            "Use the `eventHandler` option.",
+            tool_calls=2,
+            total_tokens=40,
+            opened_urls=[URL],
+            pages_by_url=PAGES,
+            white_circle=False,
+            exact_facts=True,
+        )
+        self.assertEqual(paraphrased.correctness, 0.0)
+        self.assertEqual(verbatim.correctness, 1.0)
+
 
 class ReportTests(unittest.TestCase):
     def test_pareto_drops_dominated_and_null_quality(self) -> None:

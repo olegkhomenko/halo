@@ -69,7 +69,35 @@ def _site_matches_url(site: str | None, url: str) -> bool:
     return any(token in lowered for token in tokens)
 
 
-def build_trace(record: Record, index: Path) -> Record:
+def _final_answer(record: Record, urls: list[str], *, verbatim_evidence: bool) -> str:
+    """Format the final grounded answer, optionally adding verbatim excerpts for multi-hop/troubleshooting."""
+    base_answer = str(record["answer"]).strip()
+    if verbatim_evidence and record.get("question_type") in ("multi_hop", "troubleshooting"):
+        facts = [str(fact) for fact in (record.get("required_facts") or []) if fact]
+        missing = [fact for fact in facts if fact not in base_answer]
+        if missing:
+            quotes = []
+            seen_quotes: set[str] = set()
+            for item in record.get("gold_quotes") or []:
+                quote = str(item.get("quote") or "").strip()
+                if not quote or quote in seen_quotes:
+                    continue
+                if any(fact in quote for fact in missing):
+                    seen_quotes.add(quote)
+                    quotes.append(quote)
+            if quotes:
+                evidence_lines = "\n".join(f"- {quote}" for quote in quotes)
+                return f"{base_answer}\nEvidence:\n{evidence_lines}\nSources: {' '.join(urls)}"
+    return f"{base_answer}\nSources: {' '.join(urls)}"
+
+
+def build_trace(
+    record: Record,
+    index: Path,
+    *,
+    verbatim_evidence: bool = False,
+    pivot_recovery: bool = False,
+) -> Record:
     """Return a demonstration whose explicit citations were shown by the tools."""
     if record["split"] != "train":
         raise ValueError("evidence SFT accepts only training questions")
@@ -82,6 +110,7 @@ def build_trace(record: Record, index: Path) -> Record:
     opened_urls: set[str] = set()
     opened_passages: list[dict[str, object]] = []
     pending_missing_urls: list[str] = []
+    pending_pivot_url: str | None = None
 
     def _collect_observations(messages: list[dict[str, str]]) -> None:
         nonlocal opened_passages
@@ -119,7 +148,7 @@ def build_trace(record: Record, index: Path) -> Record:
         return calls
 
     def demonstrate(messages: list[dict[str, str]], seed: int) -> ModelTurn:
-        nonlocal transcript, turn, found_urls, pending_missing_urls
+        nonlocal transcript, turn, found_urls, pending_missing_urls, pending_pivot_url
         turn += 1
         transcript = list(messages)
         if turn == 1:
@@ -136,8 +165,25 @@ def build_trace(record: Record, index: Path) -> Record:
         if turn == 2:
             if not urls:
                 raise UnreachableEvidence("source_not_in_search")
-            found_urls = {hit["url"] for hit in json.loads(messages[-1]["content"])}
+            hits = json.loads(messages[-1]["content"])
+            found_urls = {hit["url"] for hit in hits}
             missing = [url for url in urls if url not in found_urls]
+            if (
+                pivot_recovery
+                and not missing
+                and len(urls) == 1
+                and hits
+                and hits[0]["url"] != urls[0]
+                and int(str(record["id"])[:2], 16) % 4 == 0
+            ):
+                gold_text = open_page(index, urls[0])
+                from halo_frugal.eval_agent import page_passage  # noqa: PLC0415
+
+                default_view = page_passage(urls[0], gold_text, question, None)["text"]
+                if all(item["quote"] in default_view for item in gold):
+                    pending_pivot_url = urls[0]
+                    opened_urls.add(hits[0]["url"])
+                    return ModelTurn("", [ToolCall("open_page", {"url": hits[0]["url"]}, True, "")])
             calls: list[ToolCall] = []
             for url in urls:
                 if url in found_urls:
@@ -153,6 +199,11 @@ def build_trace(record: Record, index: Path) -> Record:
         if turn == 3:
             _collect_observations(messages)
             calls = []
+            if pending_pivot_url is not None:
+                calls.append(ToolCall("open_page", {"url": pending_pivot_url}, True, ""))
+                opened_urls.add(pending_pivot_url)
+                pending_pivot_url = None
+                return ModelTurn("", calls)
             if pending_missing_urls:
                 for url in pending_missing_urls:
                     calls.append(ToolCall("open_page", {"url": url}, True, ""))
@@ -161,7 +212,7 @@ def build_trace(record: Record, index: Path) -> Record:
             calls.extend(_offset_calls_for_missing_quotes())
             if calls:
                 return ModelTurn("", calls)
-        return ModelTurn(f"{record['answer']}\nSources: {' '.join(urls)}")
+        return ModelTurn(_final_answer(record, urls, verbatim_evidence=verbatim_evidence))
 
     episode = run_episode(index, question, demonstrate, seed=0)
     if episode.budget_outcome != "answered" or episode.malformed_calls:

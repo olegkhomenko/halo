@@ -122,7 +122,7 @@ class _WhiteCircleRateLimitError(WhiteCircleError):
     """Transient White Circle rate-limit verdict returned inside an HTTP 200 body."""
 
 
-def correctness_score(record: dict[str, Any], answer: str) -> float:
+def correctness_score(record: dict[str, Any], answer: str, *, exact_facts: bool = False) -> float:
     """Exact or normalized match, required-fact coverage, or a clean abstention."""
     value, _cited = answer_parts(answer)
     if not record["is_answerable"]:
@@ -130,11 +130,14 @@ def correctness_score(record: dict[str, Any], answer: str) -> float:
     norm_value = normalize_answer(value)
     exact = 1.0 if norm_value == normalize_answer(str(record.get("answer") or "")) else 0.0
     facts = record.get("required_facts") or []
-    coverage = (
-        sum(1 for fact in facts if fact and normalize_answer(str(fact)) in norm_value) / len(facts)
-        if facts
-        else 0.0
-    )
+    if exact_facts and record.get("question_type") in ("multi_hop", "troubleshooting"):
+        coverage = sum(1 for fact in facts if fact and str(fact) in value) / len(facts) if facts else 0.0
+    else:
+        coverage = (
+            sum(1 for fact in facts if fact and normalize_answer(str(fact)) in norm_value) / len(facts)
+            if facts
+            else 0.0
+        )
     return max(exact, coverage)
 
 
@@ -437,10 +440,11 @@ def score_episode(
     region: str = "us",
     token_budget: int = OUTPUT_TOKEN_BUDGET,
     extra_call_penalty: float = 0.0,
+    exact_facts: bool = False,
 ) -> RewardBreakdown:
     """Core reward, then the White Circle penalty when the check is on."""
     _require_record(record)
-    correctness = correctness_score(record, answer)
+    correctness = correctness_score(record, answer, exact_facts=exact_facts)
     citation = citation_score(record, answer, opened_urls, pages_by_url, observations=observations)
     frugality = frugality_score(correctness, tool_calls, total_tokens, token_budget=token_budget)
     core = _clamp(
