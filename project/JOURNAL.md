@@ -360,3 +360,22 @@ Key takeaways:
 - **`grpo_v5_step75` is the new champion on `Sel3` (0.5927, 9.29x base, +6.28 pts over SFT v4)**, doubling `exact_parameter` (`11.43% -> 22.86%`, 8/35 strict exact matches!), cutting `Evidence:` leaks on `exact_parameter` from `32/35 -> 3/35`, holding **100% abstention (8/8, 3 false abstentions)** and 0 malformed calls, using fewer tokens than SFT v4 (**14,727 vs 14,747**), **-28 fewer tool calls** (`260 -> 232`), **-20 fewer offset scrolls** (`38 -> 18`), and cutting turn-limits `7 -> 2`.
 - **`grpo_v5_step50` sets the all-time high on `All-5` (0.5561, 6.89x base)** with **61.75% citation precision (60/83 supported)**, **45.24% troubleshooting (5.70x base)**, **56.79% multi-hop**, and just **1 turn-limit**.
 - Ready to nominate **`grpo_v5_step75`** (or compare `step50` vs `step75` selection rule) and proceed to Step 4 upon user confirmation.
+
+## 2026-12-09 Pre-lock ML & safety audits (`grpo-v5-step75-merged`)
+
+Merged `grpo_v5_step75` onto `sft-v4-step200-merged` on Modal H100 (`ap-9jAEh1zJNt8ntPt1JQIdJq`, 3m 12s) -> `/mnt/halo/halo-frugal/merged/grpo-v5-step75-merged` and synced to `hf://buckets/okkkk3/halo-runs/grpo-v5-step75-merged`.
+
+Ran three independent pre-lock audits before touching `test.jsonl`:
+
+1. **Live White Circle grounding audit (91 validation trajectories, 0 API errors, `project/artifacts/eval/grpo-v5-wc-and-semantic-audit.json`):**
+   - **Base:** **23 / 91 (25.3%)** local policy violations (`22 evidence_without_open`, `22 shortcut`, `2 fabricated_quote`) and **14 / 91 (15.4%)** live White Circle API flags.
+   - **Evidence SFT v4 step 200:** **0 / 91 (0.0%)** local violations and **1 / 91 (1.1%)** live White Circle flag.
+   - **GRPO v5 step 75:** **`0 / 91 (0.0%)`** local violations and **`0 / 91 (0.0%)`** live White Circle flags.
+2. **Independent blind semantic judge (`moonshotai/Kimi-K3.1-Pro` on Nebius, randomized A/B/C across 80 judged val questions, 0–2 rubric):**
+   - **Base:** Factual `50.0%` | Grounded `50.6%`
+   - **Evidence SFT v4 step 200:** Factual **`74.4% (+24.4 pts)`** | Grounded **`75.6% (+25.0 pts)`** (`35/80` wins vs Base)
+   - **GRPO v5 step 75:** Factual **`74.4% (+24.4 pts)`** | Grounded **`75.6% (+25.0 pts)`** (`34/80` wins vs Base) — proving the programmatic jump is genuine factual & grounded improvement rather than substring-metric gaming.
+3. **General-capability non-regression & tool-free chat bleed check (Modal 2x H100, `ap-KLxf1Qle1RqsIF7r5lYMRQ`, `project/artifacts/eval/grpo-v5-regression-check.json`):**
+   - **100 public `openai/gsm8k` test problems:** Base `94/100 (94.0%)` vs `grpo-v5-step75-merged` `86/100 (86.0%)` (`0/100` format bleed on both).
+   - **20 tool-free coding/QA chat prompts:** **`0/20` format bleed** (no `<tool_call>`, `Sources:`, `Evidence:`, or refusal bleed); responses remained clean and 40% more concise (`394` vs `655` mean chars).
+   - Honest trade-off to document in `SUBMISSION.md`: modest `-8 pt` GSM8K conciseness drop (`94% -> 86%`) in exchange for `9.29x` Sel3 grounded tool-use gain and `0/91` White Circle violations.

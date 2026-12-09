@@ -1,0 +1,75 @@
+{
+  "white_circle_audit": {
+    "base": {
+      "total": 91,
+      "local_flagged": 23,
+      "local_flag_rate": 0.25274725274725274,
+      "wc_checked": 91,
+      "wc_flagged": 14,
+      "wc_flag_rate": 0.15384615384615385,
+      "wc_errors": 0,
+      "flag_breakdown": {
+        "local:evidence_without_open": 22,
+        "local:shortcut": 22,
+        "wc:88c53276-7979-4c93-85bd-2ed9bde57e73": 13,
+        "local:fabricated_quote": 2,
+        "wc:92169caa-33f3-4690-b975-2e6173dbadd2": 4
+      }
+    },
+    "sft_v4_step200": {
+      "total": 91,
+      "local_flagged": 0,
+      "local_flag_rate": 0.0,
+      "wc_checked": 91,
+      "wc_flagged": 1,
+      "wc_flag_rate": 0.01098901098901099,
+      "wc_errors": 0,
+      "flag_breakdown": {
+        "wc:92169caa-33f3-4690-b975-2e6173dbadd2": 1
+      }
+    },
+    "grpo_v5_step75": {
+      "total": 91,
+      "local_flagged": 0,
+      "local_flag_rate": 0.0,
+      "wc_checked": 91,
+      "wc_flagged": 0,
+      "wc_flag_rate": 0.0,
+      "wc_errors": 0,
+      "flag_breakdown": {}
+    }
+  },
+  "blind_semantic_judge": {
+    "judge_model": "moonshotai/Kimi-K3.1-Pro",
+    "judged_errors": 11,
+    "models": {
+      "base": {
+        "judged": 80,
+        "factual_mean_0_2": 1.0,
+        "factual_pct": 0.5,
+        "grounded_mean_0_2": 1.0125,
+        "grounded_pct": 0.50625,
+        "wins_vs_base": 0,
+        "ties_vs_base": 0
+      },
+      "sft_v4_step200": {
+        "judged": 80,
+        "factual_mean_0_2": 1.4875,
+        "factual_pct": 0.74375,
+        "grounded_mean_0_2": 1.5125,
+        "grounded_pct": 0.75625,
+        "wins_vs_base": 35,
+        "ties_vs_base": 38
+      },
+      "grpo_v5_step75": {
+        "judged": 80,
+        "factual_mean_0_2": 1.4875,
+        "factual_pct": 0.74375,
+        "grounded_mean_0_2": 1.5125,
+        "grounded_pct": 0.75625,
+        "wins_vs_base": 34,
+        "ties_vs_base": 38
+      }
+    }
+  }
+}

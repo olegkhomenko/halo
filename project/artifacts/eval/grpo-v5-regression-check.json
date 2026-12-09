@@ -1,0 +1,76 @@
+{
+  "base": {
+    "model_path": "/mnt/halo/hf/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554",
+    "gsm8k_total": 100,
+    "gsm8k_correct": 94,
+    "gsm8k_accuracy": 0.94,
+    "gsm8k_format_bleed": 0,
+    "chat_total": 20,
+    "chat_format_bleed": 0,
+    "chat_mean_chars": 654.6,
+    "chat_samples": [
+      {
+        "prompt": "Write a Python function `is_palindrome(s: str) -> bool` that ignores case and non-alphanumeric characters.",
+        "bleed": false,
+        "response_preview": "```python\ndef is_palindrome(s: str) -> bool:\n    \"\"\"\n    Check if a string is a palindrome, ignoring case and non-alphanumeric characters.\n    \n    Args:\n        s (str): The string to check\n        \n    Returns:\n       "
+      },
+      {
+        "prompt": "Explain the difference between a process and a thread in three concise bullet points.",
+        "bleed": false,
+        "response_preview": "- **Process**: An independent program instance with its own memory space and system resources; runs in isolation from other processes.  \n- **Thread**: A lightweight component within a process that shares the process\u2019s me"
+      },
+      {
+        "prompt": "Convert the binary number 110101 to decimal and show the calculation.",
+        "bleed": false,
+        "response_preview": "To convert the binary number **110101** to decimal, we use the place value method (powers of 2).\n\nBinary digits (from right to left) represent powers of 2, starting from 0.\n\nThe binary number is:  \n**1 1 0 1 0 1**\n\nLet's"
+      },
+      {
+        "prompt": "Write a SQL query to find the top 3 customers by total order amount from tables `customers(id, name)` and `orders(id, customer_id, amount)`.",
+        "bleed": false,
+        "response_preview": "To find the top 3 customers by total order amount, you need to:\n\n1. Join the `customers` and `orders` tables on `customers.id = orders.customer_id`.\n2. Group by customer to sum their total order amounts.\n3. Order the res"
+      },
+      {
+        "prompt": "What is the time complexity of binary search on a sorted array of length n, and why?",
+        "bleed": false,
+        "response_preview": "The **time complexity of binary search on a sorted array of length n is O(log n)**.\n\n---\n\n### Why?\n\nBinary search works by repeatedly dividing the search space in half:\n\n1. It starts with the entire array.\n2. It compares"
+      }
+    ]
+  },
+  "candidate": {
+    "model_path": "/mnt/halo/halo-frugal/merged/grpo-v5-step75-merged",
+    "gsm8k_total": 100,
+    "gsm8k_correct": 86,
+    "gsm8k_accuracy": 0.86,
+    "gsm8k_format_bleed": 0,
+    "chat_total": 20,
+    "chat_format_bleed": 0,
+    "chat_mean_chars": 394.15,
+    "chat_samples": [
+      {
+        "prompt": "Write a Python function `is_palindrome(s: str) -> bool` that ignores case and non-alphanumeric characters.",
+        "bleed": false,
+        "response_preview": "```python\ndef is_palindrome(s: str) -> bool:\n    \"\"\"Check if a string is a palindrome, ignoring case and non-alphanumeric characters.\"\"\"\n    # Remove non-alphanumeric characters and convert to lowercase\n    cleaned = ''."
+      },
+      {
+        "prompt": "Explain the difference between a process and a thread in three concise bullet points.",
+        "bleed": false,
+        "response_preview": "- A process is an independent program instance with its own memory space, while a thread is a lightweight unit of execution within a process.\n- Threads share the process's memory and resources, allowing faster communicat"
+      },
+      {
+        "prompt": "Convert the binary number 110101 to decimal and show the calculation.",
+        "bleed": false,
+        "response_preview": "To convert the binary number **110101** to decimal, we use the positional value method.\n\nBinary digits represent powers of 2, starting from the rightmost digit (which is 2\u2070).\n\nBreak down the binary number:\n\n```\n1 1 0 1 0"
+      },
+      {
+        "prompt": "Write a SQL query to find the top 3 customers by total order amount from tables `customers(id, name)` and `orders(id, customer_id, amount)`.",
+        "bleed": false,
+        "response_preview": "```sql\nSELECT \n    c.id,\n    c.name,\n    SUM(o.amount) AS total_order_amount\nFROM customers c\nJOIN orders o ON c.id = o.customer_id\nGROUP BY c.id, c.name\nORDER BY total_order_amount DESC\nLIMIT 3;\n```"
+      },
+      {
+        "prompt": "What is the time complexity of binary search on a sorted array of length n, and why?",
+        "bleed": false,
+        "response_preview": "The time complexity of binary search on a sorted array of length n is **O(log n)**.\n\n**Why?**\n\nBinary search works by repeatedly dividing the search interval in half:\n\n1. It starts with the middle element of the array.\n2"
+      }
+    ]
+  }
+}
