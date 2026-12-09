@@ -1,0 +1,83 @@
+# Aligned Environmental GRPO v5 warm-started from merged Evidence SFT v4 (verbatim-grounded Tier-2).
+# Fixes the GRPO v4b step 50-100 exact_parameter reward loophole (Evidence: blocks now score 0 on
+# exact_parameter while verbatim required_facts remain rewarded on multi_hop/troubleshooting).
+# Uses Halo native tool_shaping (extra_call_penalty=0.04, turn_overflow_penalty=0.25),
+# token_budget=130, lr=1.5e-5, beta=0.02, rollout_actor_budget=3, White Circle ON.
+
+model_name_or_path: /outputs/sft-v4-merged
+attn_implementation: flash_attention_2
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+
+environment_type: docs_index
+max_turns: 4
+rewards:
+- source: environment
+environment_kwargs:
+  index_dir: /outputs/scaled-train/index/train
+  index_mode: bm25
+  white_circle: true
+  white_circle_region: us
+  token_budget: 130
+  extra_call_penalty: 0.04
+  turn_overflow_penalty: 0.25
+  exact_facts: true
+
+rollout_backend: vllm
+rollout_server_url: "http://127.0.0.1:8000"
+rollout_group_port: 51216
+rollout_connection_timeout: 600.0
+rollout_temperature: 1.0
+rollout_max_tokens: 512
+rollout_actor_budget: 3
+
+dataset: /outputs/scaled-train/train_scaled.jsonl
+prompt_field: question
+answer_field: answer
+context_fields:
+- question
+- answer
+- required_facts
+- gold_quotes
+- gold_urls
+- is_answerable
+- question_type
+test_size: 0.01
+
+num_generations: 8
+num_generations_eval: 4
+beta: 0.02
+num_iterations: 1
+epsilon: 0.2
+scale_rewards: batch
+
+per_device_train_batch_size: 8
+per_device_eval_batch_size: 4
+gradient_accumulation_steps: 2
+max_steps: 100
+learning_rate: 1.5e-05
+lr_scheduler_type: cosine
+warmup_steps: 5
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+output_dir: /outputs/grpo-qwen3-4b-v5
+eval_strategy: "no"
+save_strategy: steps
+save_steps: 25
+save_only_model: true
+save_total_limit: 5
+logging_steps: 1
+logging_first_step: true
+report_to: "none"
+dataloader_num_workers: 0

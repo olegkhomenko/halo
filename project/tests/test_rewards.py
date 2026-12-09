@@ -589,6 +589,31 @@ class RewardTests(unittest.TestCase):
         self.assertEqual(paraphrased.correctness, 0.0)
         self.assertEqual(verbatim.correctness, 1.0)
 
+    def test_exact_facts_rejects_evidence_block_on_exact_parameter(self) -> None:
+        record = _answerable()
+        concise_exact = score_episode(
+            record,
+            "30 seconds",
+            tool_calls=2,
+            total_tokens=40,
+            opened_urls=[URL],
+            pages_by_url=PAGES,
+            white_circle=False,
+            exact_facts=True,
+        )
+        leaked_evidence = score_episode(
+            record,
+            "30 seconds\nEvidence:\n- The public API has a default timeout of 30 seconds.",
+            tool_calls=2,
+            total_tokens=60,
+            opened_urls=[URL],
+            pages_by_url=PAGES,
+            white_circle=False,
+            exact_facts=True,
+        )
+        self.assertEqual(concise_exact.correctness, 1.0)
+        self.assertEqual(leaked_evidence.correctness, 0.0)
+
 
 class ReportTests(unittest.TestCase):
     def test_pareto_drops_dominated_and_null_quality(self) -> None:

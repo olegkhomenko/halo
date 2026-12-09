@@ -128,8 +128,22 @@ def correctness_score(record: dict[str, Any], answer: str, *, exact_facts: bool 
     if not record["is_answerable"]:
         return 1.0 if abstention_hit(record, value) else 0.0
     norm_value = normalize_answer(value)
-    exact = 1.0 if norm_value == normalize_answer(str(record.get("answer") or "")) else 0.0
+    gold_answer = str(record.get("answer") or "")
+    exact = 1.0 if norm_value == normalize_answer(gold_answer) else 0.0
     facts = record.get("required_facts") or []
+    if exact_facts and record.get("question_type") == "exact_parameter":
+        if "evidence:" in value.lower():
+            return 0.0
+        if exact == 1.0:
+            return 1.0
+        if len(value) > len(gold_answer) + 60:
+            return 0.0
+        coverage = (
+            sum(1 for fact in facts if fact and normalize_answer(str(fact)) in norm_value) / len(facts)
+            if facts
+            else 0.0
+        )
+        return 0.35 * coverage
     if exact_facts and record.get("question_type") in ("multi_hop", "troubleshooting"):
         coverage = sum(1 for fact in facts if fact and str(fact) in value) / len(facts) if facts else 0.0
     else:
