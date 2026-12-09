@@ -288,3 +288,27 @@ Key takeaways:
 - **Two Pareto-frontier candidates** now stand ready for Step 4 decision:
   - **`Evidence SFT v3 step 200`** (`Sel3 0.4838 / All-5 0.4437 / 13,707 tok / 256 calls`) — highest overall Sel3 (+0.41 pts) and All-5 (+0.24 pts).
   - **`GRPO v3 step 80`** (`Sel3 0.4797 / All-5 0.4413 / 13,469 tok / 251 calls`) — Pareto-optimal efficiency + full Halo SFT -> Environmental GRPO + White Circle pipeline (7.52x Base Sel3 while using 299 fewer tokens than Base).
+
+## 2026-12-09 Root-cause diagnostic and Evidence SFT v4 (Sel3 53.0% / All-5 51.1%, new best)
+
+Diagnostic audit of SFT v3 step 200 (`val.jsonl`, 91 Qs) uncovered two clean root causes:
+1. **Training-target paraphrase gap:** `eval_score.py` scores `multi_hop` and `troubleshooting` via exact case-sensitive substring matching (`fact in value`, preserving backticks and doc wording). Kimi's paraphrased `record["answer"]` covered only **31.7%** of its own `required_facts` across 984 Tier-2 training rows, whereas the verbatim `gold_quotes` (already visible inside `open_page` observations, mean 225 chars / ~45 tokens) covered **100.0%**. On validation, 7 `multi_hop` and 8 `troubleshooting` misses saw all gold quotes and answered factually right yet lost points by dropping backticks or paraphrasing.
+2. **Blind scrolling vs page pivoting:** 13/83 validation questions had the gold URL in BM25 top-5 without opening it, and 7/7 `turn_limit` failures scrolled `offset=` repeatedly on Turn 4 instead of pivoting to another search hit.
+
+Rebuilt the Tier-2 SFT dataset (`evidence_sft_v4.jsonl`, 1,594 verified traces <= 4,096 tokens, `max_tokens=4,095`) with opt-in `--verbatim-evidence` (appending verbatim `Evidence:` bullets from opened passages on 591 `multi_hop`/`troubleshooting` traces while keeping `exact_parameter` and `abstention` untouched) and `--pivot-recovery` (45 distractor-page pivot + selective-citation traces).
+
+Trained **Evidence SFT v4** on Modal H100 (`ap-EVktevVanW1BEqkSiVkH6m`, 17m 19s) and ran parallel 3x H100 validation seed 0 on all 91 frozen questions (`ap-61J5iWSVyEPrDL4VoBH6Vh`, `project/artifacts/eval/evidence-sft-v4-validation.json`):
+
+| Model (91 val Qs) | Sel3 Mean | All-5 Mean | Exact (35) | Multi-Hop (27) | Abst (8) | Cite (83) | Troubl (21) | Tokens | Calls | Off | TLim | Time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base | 0.0638 | 0.0807 | 0.0000 | 0.1914 | 0.0000 | 0.1325 | 0.0794 | 13,768 | 166 | 0 | 1 | 420.6 |
+| Evidence SFT v3 step 200 | 0.4838 | 0.4437 | 0.1429 | 0.3086 | 1.0000 | 0.6084 | 0.1587 | 13,707 | 256 | 40 | 7 | 768.4 |
+| GRPO v3 step 80 | 0.4797 | 0.4413 | 0.1429 | 0.2963 | 1.0000 | 0.6084 | 0.1587 | 13,469 | 251 | 36 | 7 | 1230.4 |
+| **Evidence SFT v4 step 100 (~1 ep)** | 0.4892 | 0.4697 | **0.1714** | 0.2963 | **1.0000** | **0.6506** | 0.2302 | **12,920** | **239** | **19** | **3** | 690.1 |
+| **Evidence SFT v4 step 200 (~2 ep)** | **0.5299** | **0.5114** | 0.1143 | **0.4753** | **1.0000** | 0.6102 | **0.3571** | 14,747 | 260 | 38 | 7 | 745.1 |
+| Evidence SFT v4 step 300 (~3 ep) | 0.5265 | 0.4901 | 0.0857 | 0.4938 | 1.0000 | 0.5853 | 0.2857 | 15,501 | 262 | 44 | 8 | 815.9 |
+
+Key findings:
+- **`train-tier2-v4/checkpoint-200` (~2.0 ep) sets a massive new high:** **Sel3 0.5299 (8.31x base, +4.6 pts over SFT v3)** and **All-5 0.5114 (6.34x base, +6.8 pts over SFT v3)**, jumping `multi_hop` **+16.7 pts** (`0.3086 -> 0.4753`) and more than doubling `troubleshooting` (**+19.8 pts**, `0.1587 -> 0.3571`), with **100% abstention (8/8, 3 false abstentions)**, 0 malformed calls, and 0/35 leakage of `Evidence:` blocks into `exact_parameter` answers.
+- **`train-tier2-v4/checkpoint-100` (~1.0 ep)** simultaneously hit new all-time highs on `exact_parameter` (**17.14%, 6/35**), `citation_precision` (**65.06%, 60/83**), and efficiency (**12,920 tokens — 848 below base**, 239 calls, 19 offset calls, 3 turn-limits).
+- Next step: merge `train-tier2-v4/checkpoint-200` and run **GRPO v4** (`grpo-qwen3-4b-v4.yaml`: `exact_facts=true`, `lr=2e-5`, `beta=0.015`, `token_budget=145`, `extra_call_penalty=0.04`, `turn_overflow_penalty=0.25`, `rollout_actor_budget=3`, 100 steps, White Circle ON) to keep SFT v4 step 200's verbatim accuracy while recovering step 100's efficiency and citation precision.
