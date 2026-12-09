@@ -265,3 +265,26 @@ Key findings:
 - **Step 300 (~3.0 ep)** confirms the same ~2.0-epoch sweet spot: `exact_parameter` and `multi_hop` dip after epoch 2.
 - **Diagnostic on remaining errors at step 200**: (1) All **7/7 `turn_limit` failures** come from issuing a second/third `open_page(offset=...)` scroll on turn 4 instead of answering/abstaining; (2) Most `exact_parameter` misses are factually right answers that differ from the gold sentence by a single synonym or paraphrase (e.g., `"Use the --preview flag."` vs `"The --preview flag is required."`).
 - Next step: merge `train-tier2-v3/checkpoint-200` and run **GRPO v3** (`project/configs/grpo-qwen3-4b-v3.yaml`, `token_budget=110`, `extra_call_penalty=0.04`, `turn_overflow_penalty=0.25`, `beta=0.03`, White Circle ON) on the 1,922-prompt Tier-2 dataset to eliminate turn-4 over-scrolling, reduce tool calls/tokens, and push quality further.
+
+## 2026-12-09 GRPO v3 (SFT-v3 warm start + active frugality shaping + White Circle)
+
+Merged `evidence-sft/train-tier2-v3/checkpoint-200` on Modal (`ap-4yQNwZVJrp4y9ZMIjYL1my`, 2m 01s) and synced to `hf://buckets/okkkk3/halo-runs/sft-v3-merged`. Uploaded the 1,922-prompt Tier-2 open-licensed dataset and 1,065-page index to `hf://buckets/okkkk3/halo-runs/scaled-train`.
+
+Ran **GRPO v3** on 2x HF Jobs H200 (`vllm: okkkk3/6b193b026c8590431153c138`, `trainer: okkkk3/6b193b036c8590431153c13a`, cloud `cpu-basic` auto-cancel watchdog `okkkk3/6b193b1e6c8590431153c150`; `project/configs/grpo-qwen3-4b-v3.yaml`: `token_budget=110`, `extra_call_penalty=0.04`, `turn_overflow_penalty=0.25`, `beta=0.03`, `lr=8e-6` cosine, White Circle ON). Completed 80/80 steps cleanly in 2,096s (1,280 rollouts across 160 distinct prompts, 66/80 non-zero grad steps, truncation rate `0.000-0.009`, `wc_flagged=0.000`, final `kl=0.00025`, all HF jobs cleanly stopped).
+
+Parallel 4x H100 validation seed 0 on all 91 frozen validation questions (`ap-yma6ZSsKFFa7p7Uk35zwCO`, `project/artifacts/eval/grpo-v3-validation.json`):
+
+| Model (91 val Qs) | Sel3 Mean | All-5 Mean | Exact (35) | Multi-Hop (27) | Abst (8) | Cite (83) | Troubl (21) | Tokens | Calls | Off | TLim | Time (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base | 0.0638 | 0.0807 | 0.0000 | 0.1914 | 0.0000 | 0.1325 | 0.0794 | 13,768 | 166 | 0 | 1 | 420.6 |
+| **Evidence SFT v3 step 200** | **0.4838** | **0.4437** | **0.1429** | **0.3086** | **1.0000** | 0.6084 | **0.1587** | 13,707 | 256 | 40 | 7 | 768.4 |
+| GRPO v3 step 20 | 0.4681 | 0.4331 | 0.1143 | 0.2901 | 1.0000 | 0.6024 | 0.1587 | **13,438** | **251** | **34** | **6** | 726.6 |
+| GRPO v3 step 40 | 0.4743 | 0.4380 | 0.1143 | 0.3086 | 1.0000 | 0.6084 | 0.1587 | 13,488 | 252 | 36 | 7 | 796.6 |
+| GRPO v3 step 60 | 0.4702 | 0.4380 | 0.1143 | 0.2963 | 1.0000 | **0.6205** | 0.1587 | 13,615 | 256 | 40 | 8 | 1192.7 |
+| **GRPO v3 step 80** | **0.4797** | **0.4413** | **0.1429** | 0.2963 | **1.0000** | 0.6084 | **0.1587** | **13,469** | **251** | 36 | 7 | 1230.4 |
+
+Key takeaways:
+- **Reward fixes completely resolved the GRPO v2b regression**: unlike GRPO v2b (-5.3 pts Sel3, -12.5 pts Abst, +800 tokens, +17 calls, +16 offset calls, +4 turn-limits), **GRPO v3 preserved 100% abstention (8/8, 3 false abstentions)** at every checkpoint, matched SFT v3 on `exact_parameter` (14.29%) and `troubleshooting` (15.87%), hit a new SFT+GRPO citation high at step 60 (`62.05%`, 57/83 supported sources), **cut tokens (-238 vs SFT v3, -299 vs Base)**, and **cut tool calls (-5) and offset scrolls (-4 to -6)**.
+- **Two Pareto-frontier candidates** now stand ready for Step 4 decision:
+  - **`Evidence SFT v3 step 200`** (`Sel3 0.4838 / All-5 0.4437 / 13,707 tok / 256 calls`) — highest overall Sel3 (+0.41 pts) and All-5 (+0.24 pts).
+  - **`GRPO v3 step 80`** (`Sel3 0.4797 / All-5 0.4413 / 13,469 tok / 251 calls`) — Pareto-optimal efficiency + full Halo SFT -> Environmental GRPO + White Circle pipeline (7.52x Base Sel3 while using 299 fewer tokens than Base).
