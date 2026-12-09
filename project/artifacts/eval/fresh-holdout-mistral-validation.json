@@ -1,0 +1,566 @@
+{
+  "modal_app": "ap-Pt1jm2s53CEjKAd5G19It0",
+  "benchmark": "100% open-licensed zero-Kimi fresh holdout (mistral-large-2512)",
+  "manifest": {
+    "profile": "finalization",
+    "purpose": "100% open-licensed fresh holdout benchmark authored by mistral-large-latest (zero overlap with train/val/test/gate and zero Kimi authorship).",
+    "writer_provider": "mistral",
+    "writer_model": "mistral-large-2512",
+    "base_model": {
+      "id": "Qwen/Qwen3-4B-Instruct-2507",
+      "revision": "cdbee75f17c01a7cc42f958dc650907174af0554"
+    },
+    "overlaps_dropped": 0,
+    "indexed_pages": 129,
+    "splits": {
+      "val": {
+        "rows": 113,
+        "by_type": {
+          "multi_hop": 23,
+          "troubleshooting": 31,
+          "abstention": 24,
+          "exact_parameter": 35
+        },
+        "by_site": {
+          "httpx": 23,
+          "click": 29,
+          "pytest": 32,
+          "caddy": 29
+        }
+      }
+    },
+    "files": {
+      "val.jsonl": "bbcff703c7b71bbd9e4d19b45cf75262e260095e30ab144505435b425b1a2fde",
+      "index/val/documents.json": "9baae9aecefba0716adeceda6cf96e3bd79dc0341407814dbb242c107e1406f3",
+      "index/val/bm25.json": "30b8807b0696358d47ac05603e6c622a4cfe38b1d2df8b2f9b918f12cc2a346f",
+      "index/val/hybrid.json": "89d8f0fc0b69d6c7769b386259007a2248d4025a906fbd3cf2b0b9f3c33320ec"
+    }
+  },
+  "report_sha256": "518f1ba1bb71ccab17a7fa6ff4b7f9f03d5b7e9c46290bd726fcf9786ce49325",
+  "reports": {
+    "base": {
+      "seed": 0,
+      "checkpoint": "/mnt/halo/hf/hub/models--Qwen--Qwen3-4B-Instruct-2507/snapshots/cdbee75f17c01a7cc42f958dc650907174af0554",
+      "exact_parameter": 0.0,
+      "multi_hop": 0.05072463768115942,
+      "abstention_accuracy": 0.0,
+      "citation_precision": 0.016853932584269662,
+      "troubleshooting": 0.03225806451612903,
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 0.0,
+          "denominator": 35,
+          "value": 0.0
+        },
+        "multi_hop": {
+          "score_sum": 1.1666666666666665,
+          "denominator": 23,
+          "value": 0.05072463768115942
+        },
+        "abstention_accuracy": {
+          "score_sum": 0.0,
+          "denominator": 24,
+          "value": 0.0
+        },
+        "citation_precision": {
+          "score_sum": 1.5,
+          "denominator": 89,
+          "value": 0.016853932584269662
+        },
+        "troubleshooting": {
+          "score_sum": 1.0,
+          "denominator": 31,
+          "value": 0.03225806451612903
+        }
+      },
+      "site_metrics": {
+        "caddy": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 10,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.5,
+            "denominator": 3,
+            "value": 0.16666666666666666
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 23,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 10,
+            "value": 0.0
+          }
+        },
+        "click": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 1.0,
+            "denominator": 23,
+            "value": 0.043478260869565216
+          },
+          "troubleshooting": {
+            "score_sum": 1.0,
+            "denominator": 8,
+            "value": 0.125
+          }
+        },
+        "httpx": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.6666666666666666,
+            "denominator": 7,
+            "value": 0.09523809523809523
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.5,
+            "denominator": 17,
+            "value": 0.029411764705882353
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 4,
+            "value": 0.0
+          }
+        },
+        "pytest": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 11,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 0.0,
+            "denominator": 26,
+            "value": 0.0
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 9,
+            "value": 0.0
+          }
+        }
+      },
+      "attempted": 113,
+      "total_tokens": 22328,
+      "tool_calls": 208,
+      "wall_time_s": 628.453285585,
+      "malformed_calls": 2,
+      "parsed_calls": 206,
+      "total_calls": 208,
+      "quality_versus_cost": {
+        "quality": 0.011799410029498525,
+        "total_tokens": 22328,
+        "tool_calls": 208,
+        "wall_time_s": 628.453285585
+      },
+      "selection_3_mean": 0.016908212560386472,
+      "all_5_mean": 0.01996732695631162
+    },
+    "sft_v4_step200": {
+      "seed": 0,
+      "checkpoint": "/mnt/halo/halo-frugal/evidence-sft/train-tier2-v4/checkpoint-200",
+      "exact_parameter": 0.02857142857142857,
+      "multi_hop": 0.13768115942028986,
+      "abstention_accuracy": 0.875,
+      "citation_precision": 0.449438202247191,
+      "troubleshooting": 0.12903225806451613,
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 1.0,
+          "denominator": 35,
+          "value": 0.02857142857142857
+        },
+        "multi_hop": {
+          "score_sum": 3.1666666666666665,
+          "denominator": 23,
+          "value": 0.13768115942028986
+        },
+        "abstention_accuracy": {
+          "score_sum": 21.0,
+          "denominator": 24,
+          "value": 0.875
+        },
+        "citation_precision": {
+          "score_sum": 40.0,
+          "denominator": 89,
+          "value": 0.449438202247191
+        },
+        "troubleshooting": {
+          "score_sum": 4.0,
+          "denominator": 31,
+          "value": 0.12903225806451613
+        }
+      },
+      "site_metrics": {
+        "caddy": {
+          "exact_parameter": {
+            "score_sum": 1.0,
+            "denominator": 10,
+            "value": 0.1
+          },
+          "multi_hop": {
+            "score_sum": 0.5,
+            "denominator": 3,
+            "value": 0.16666666666666666
+          },
+          "abstention_accuracy": {
+            "score_sum": 5.0,
+            "denominator": 6,
+            "value": 0.8333333333333334
+          },
+          "citation_precision": {
+            "score_sum": 12.0,
+            "denominator": 23,
+            "value": 0.5217391304347826
+          },
+          "troubleshooting": {
+            "score_sum": 1.0,
+            "denominator": 10,
+            "value": 0.1
+          }
+        },
+        "click": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.5,
+            "denominator": 7,
+            "value": 0.07142857142857142
+          },
+          "abstention_accuracy": {
+            "score_sum": 6.0,
+            "denominator": 6,
+            "value": 1.0
+          },
+          "citation_precision": {
+            "score_sum": 11.5,
+            "denominator": 23,
+            "value": 0.5
+          },
+          "troubleshooting": {
+            "score_sum": 1.0,
+            "denominator": 8,
+            "value": 0.125
+          }
+        },
+        "httpx": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.8333333333333333,
+            "denominator": 7,
+            "value": 0.11904761904761904
+          },
+          "abstention_accuracy": {
+            "score_sum": 4.0,
+            "denominator": 6,
+            "value": 0.6666666666666666
+          },
+          "citation_precision": {
+            "score_sum": 12.0,
+            "denominator": 17,
+            "value": 0.7058823529411765
+          },
+          "troubleshooting": {
+            "score_sum": 2.0,
+            "denominator": 4,
+            "value": 0.5
+          }
+        },
+        "pytest": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 11,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 1.3333333333333333,
+            "denominator": 6,
+            "value": 0.2222222222222222
+          },
+          "abstention_accuracy": {
+            "score_sum": 6.0,
+            "denominator": 6,
+            "value": 1.0
+          },
+          "citation_precision": {
+            "score_sum": 4.5,
+            "denominator": 26,
+            "value": 0.17307692307692307
+          },
+          "troubleshooting": {
+            "score_sum": 0.0,
+            "denominator": 9,
+            "value": 0.0
+          }
+        }
+      },
+      "attempted": 113,
+      "total_tokens": 17607,
+      "tool_calls": 340,
+      "wall_time_s": 797.9362866869997,
+      "malformed_calls": 0,
+      "parsed_calls": 340,
+      "total_calls": 340,
+      "quality_versus_cost": {
+        "quality": 0.41224188790560473,
+        "total_tokens": 17607,
+        "tool_calls": 340,
+        "wall_time_s": 797.9362866869997
+      },
+      "selection_3_mean": 0.3470841959972395,
+      "all_5_mean": 0.32394460966068517
+    },
+    "grpo_v5_step75_merged": {
+      "seed": 0,
+      "checkpoint": "/mnt/halo/halo-frugal/merged/grpo-v5-step75-merged",
+      "exact_parameter": 0.02857142857142857,
+      "multi_hop": 0.18115942028985507,
+      "abstention_accuracy": 0.9166666666666666,
+      "citation_precision": 0.4475655430711611,
+      "troubleshooting": 0.16129032258064516,
+      "metrics": {
+        "exact_parameter": {
+          "score_sum": 1.0,
+          "denominator": 35,
+          "value": 0.02857142857142857
+        },
+        "multi_hop": {
+          "score_sum": 4.166666666666667,
+          "denominator": 23,
+          "value": 0.18115942028985507
+        },
+        "abstention_accuracy": {
+          "score_sum": 22.0,
+          "denominator": 24,
+          "value": 0.9166666666666666
+        },
+        "citation_precision": {
+          "score_sum": 39.833333333333336,
+          "denominator": 89,
+          "value": 0.4475655430711611
+        },
+        "troubleshooting": {
+          "score_sum": 5.0,
+          "denominator": 31,
+          "value": 0.16129032258064516
+        }
+      },
+      "site_metrics": {
+        "caddy": {
+          "exact_parameter": {
+            "score_sum": 1.0,
+            "denominator": 10,
+            "value": 0.1
+          },
+          "multi_hop": {
+            "score_sum": 1.0,
+            "denominator": 3,
+            "value": 0.3333333333333333
+          },
+          "abstention_accuracy": {
+            "score_sum": 6.0,
+            "denominator": 6,
+            "value": 1.0
+          },
+          "citation_precision": {
+            "score_sum": 12.0,
+            "denominator": 23,
+            "value": 0.5217391304347826
+          },
+          "troubleshooting": {
+            "score_sum": 1.0,
+            "denominator": 10,
+            "value": 0.1
+          }
+        },
+        "click": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 0.5,
+            "denominator": 7,
+            "value": 0.07142857142857142
+          },
+          "abstention_accuracy": {
+            "score_sum": 6.0,
+            "denominator": 6,
+            "value": 1.0
+          },
+          "citation_precision": {
+            "score_sum": 11.333333333333334,
+            "denominator": 23,
+            "value": 0.4927536231884058
+          },
+          "troubleshooting": {
+            "score_sum": 1.0,
+            "denominator": 8,
+            "value": 0.125
+          }
+        },
+        "httpx": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 1.3333333333333333,
+            "denominator": 7,
+            "value": 0.19047619047619047
+          },
+          "abstention_accuracy": {
+            "score_sum": 4.0,
+            "denominator": 6,
+            "value": 0.6666666666666666
+          },
+          "citation_precision": {
+            "score_sum": 11.5,
+            "denominator": 17,
+            "value": 0.6764705882352942
+          },
+          "troubleshooting": {
+            "score_sum": 2.0,
+            "denominator": 4,
+            "value": 0.5
+          }
+        },
+        "pytest": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 11,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 1.3333333333333333,
+            "denominator": 6,
+            "value": 0.2222222222222222
+          },
+          "abstention_accuracy": {
+            "score_sum": 6.0,
+            "denominator": 6,
+            "value": 1.0
+          },
+          "citation_precision": {
+            "score_sum": 5.0,
+            "denominator": 26,
+            "value": 0.19230769230769232
+          },
+          "troubleshooting": {
+            "score_sum": 1.0,
+            "denominator": 9,
+            "value": 0.1111111111111111
+          }
+        }
+      },
+      "attempted": 113,
+      "total_tokens": 17611,
+      "tool_calls": 311,
+      "wall_time_s": 534.7497515619998,
+      "malformed_calls": 0,
+      "parsed_calls": 311,
+      "total_calls": 311,
+      "quality_versus_cost": {
+        "quality": 0.42035398230088494,
+        "total_tokens": 17611,
+        "tool_calls": 311,
+        "wall_time_s": 534.7497515619998
+      },
+      "selection_3_mean": 0.37546583850931675,
+      "all_5_mean": 0.3470506762359513
+    }
+  },
+  "diagnostics": {
+    "base": {
+      "turn_limit": 0,
+      "offset_calls": 0,
+      "supported_sources": 2,
+      "answerable_count": 89,
+      "abstention_tp": 0,
+      "abstention_total": 24,
+      "false_abstentions": 3,
+      "abstention_precision": 0.0,
+      "abstention_recall": 0.0,
+      "abstention_f1": 0.0,
+      "tokens_per_supported_source": 11164.0
+    },
+    "sft_v4_step200": {
+      "turn_limit": 24,
+      "offset_calls": 76,
+      "supported_sources": 44,
+      "answerable_count": 89,
+      "abstention_tp": 21,
+      "abstention_total": 24,
+      "false_abstentions": 7,
+      "abstention_precision": 0.75,
+      "abstention_recall": 0.875,
+      "abstention_f1": 0.8076923076923077,
+      "tokens_per_supported_source": 400.15909090909093
+    },
+    "grpo_v5_step75_merged": {
+      "turn_limit": 12,
+      "offset_calls": 49,
+      "supported_sources": 45,
+      "answerable_count": 89,
+      "abstention_tp": 22,
+      "abstention_total": 24,
+      "false_abstentions": 14,
+      "abstention_precision": 0.6111111111111112,
+      "abstention_recall": 0.9166666666666666,
+      "abstention_f1": 0.7333333333333334,
+      "tokens_per_supported_source": 391.35555555555555
+    }
+  }
+}

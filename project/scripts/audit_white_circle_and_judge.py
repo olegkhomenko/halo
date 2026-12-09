@@ -115,8 +115,18 @@ def run_white_circle_audit(models: dict[str, list[dict]], val_rows: dict[str, di
     return results
 
 
-def run_blind_semantic_judge(models: dict[str, list[dict]], val_rows: dict[str, dict]) -> dict:
-    settings = resolve_writer_settings()
+def run_blind_semantic_judge(models: dict[str, list[dict]], val_rows: dict[str, dict], *, provider: str = "nebius") -> dict:
+    import os  # noqa: PLC0415
+    from halo_frugal.envfile import WriterSettings  # noqa: PLC0415
+
+    if provider == "mistral":
+        settings = WriterSettings(
+            base_url="https://api.mistral.ai/v1/",
+            api_key=os.environ.get("MISTRAL_API_KEY", "").strip(),
+            model="mistral-large-2512",
+        )
+    else:
+        settings = resolve_writer_settings()
     client = ChatCompletionsClient(settings)
     labels = list(models.keys())
     by_id = {label: {t["id"]: t for t in tasks} for label, tasks in models.items()}
@@ -201,6 +211,8 @@ def run_blind_semantic_judge(models: dict[str, list[dict]], val_rows: dict[str, 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--provider", choices=("nebius", "mistral"), default="nebius")
+    parser.add_argument("--judge-only", action="store_true")
     args = parser.parse_args()
     load_dotenv(ROOT / ".env")
 
@@ -221,9 +233,9 @@ def main() -> int:
         "grpo_v5_step75": [x["report"]["per_task"] for x in raw_grpo5 if x["model"] == "grpo_v5_step75"][0],
     }
 
-    wc = run_white_circle_audit(models, val_rows, pages)
-    sem = run_blind_semantic_judge(models, val_rows)
-    out = {"white_circle_audit": wc, "blind_semantic_judge": sem}
+    wc = {} if args.judge_only else run_white_circle_audit(models, val_rows, pages)
+    sem = run_blind_semantic_judge(models, val_rows, provider=args.provider)
+    out = {"white_circle_audit": wc, "blind_semantic_judge": sem} if wc else {"blind_semantic_judge": sem}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {args.output}")

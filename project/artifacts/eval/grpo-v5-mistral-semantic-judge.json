@@ -1,0 +1,35 @@
+{
+  "blind_semantic_judge": {
+    "judge_model": "mistral-large-2512",
+    "judged_errors": 1,
+    "models": {
+      "base": {
+        "judged": 90,
+        "factual_mean_0_2": 1.3,
+        "factual_pct": 0.65,
+        "grounded_mean_0_2": 1.3444444444444446,
+        "grounded_pct": 0.6722222222222223,
+        "wins_vs_base": 0,
+        "ties_vs_base": 0
+      },
+      "sft_v4_step200": {
+        "judged": 90,
+        "factual_mean_0_2": 1.6222222222222222,
+        "factual_pct": 0.8111111111111111,
+        "grounded_mean_0_2": 1.6555555555555554,
+        "grounded_pct": 0.8277777777777777,
+        "wins_vs_base": 36,
+        "ties_vs_base": 40
+      },
+      "grpo_v5_step75": {
+        "judged": 90,
+        "factual_mean_0_2": 1.6888888888888889,
+        "factual_pct": 0.8444444444444444,
+        "grounded_mean_0_2": 1.7444444444444445,
+        "grounded_pct": 0.8722222222222222,
+        "wins_vs_base": 36,
+        "ties_vs_base": 43
+      }
+    }
+  }
+}

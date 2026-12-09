@@ -197,13 +197,14 @@ class ChatCompletionsClient:
 
     def complete(self, messages: list[dict[str, str]]) -> str:
         url = self.settings.base_url.rstrip("/") + "/chat/completions"
-        body = {
+        body: dict[str, Any] = {
             "model": self.settings.model,
             "temperature": 0,
             "max_tokens": WRITER_MAX_TOKENS,
-            "reasoning_effort": WRITER_REASONING_EFFORT,
             "messages": messages,
         }
+        if "mistral.ai" not in self.settings.base_url.lower():
+            body["reasoning_effort"] = WRITER_REASONING_EFFORT
         headers = {
             "Authorization": f"Bearer {self.settings.api_key}",
             "Content-Type": "application/json",

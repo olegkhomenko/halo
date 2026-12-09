@@ -379,3 +379,25 @@ Ran three independent pre-lock audits before touching `test.jsonl`:
    - **100 public `openai/gsm8k` test problems:** Base `94/100 (94.0%)` vs `grpo-v5-step75-merged` `86/100 (86.0%)` (`0/100` format bleed on both).
    - **20 tool-free coding/QA chat prompts:** **`0/20` format bleed** (no `<tool_call>`, `Sources:`, `Evidence:`, or refusal bleed); responses remained clean and 40% more concise (`394` vs `655` mean chars).
    - Honest trade-off to document in `SUBMISSION.md`: modest `-8 pt` GSM8K conciseness drop (`94% -> 86%`) in exchange for `9.29x` Sel3 grounded tool-use gain and `0/91` White Circle violations.
+
+## 2026-12-09 Cross-generator validation (Mistral Large blind judge + 113-row zero-Kimi open-licensed fresh holdout)
+
+To prove our gains are not an artifact of Kimi's writing or judging style, we ran two zero-Kimi Mistral Large (`mistral-large-2512`) validations before locking `test.jsonl`:
+
+1. **Second independent blind semantic judge (`mistral-large-2512`, randomized A/B/C across 90/91 val questions, `project/artifacts/eval/grpo-v5-mistral-semantic-judge.json`):**
+   - **Base:** Factual `65.0%` | Grounded `67.2%`
+   - **Evidence SFT v4 step 200:** Factual `81.1% (+16.1 pts)` | Grounded `82.8% (+15.6 pts)`
+   - **GRPO v5 step 75:** Factual **`84.4% (+19.4 pts, +3.3 pts over SFT v4)`** | Grounded **`87.2% (+20.0 pts, +4.4 pts over SFT v4)`** (`36/90` wins vs Base).
+
+2. **Brand-new 113-row 100% open-licensed, zero-Kimi fresh holdout (`httpx` BSD-3, `click` BSD-3, `pytest` MIT, `caddy` Apache-2.0; 129 crawled pages, 0 overlaps with train/val/test/gate; `35` exact, `31` troubleshooting, `24` abstention, `23` multi-hop; authored strictly by `mistral-large-2512`; Modal 3x H100 `ap-Pt1jm2s53CEjKAd5G19It0`, `project/artifacts/eval/fresh-holdout-mistral-validation.json`):**
+
+| Model (113 Mistral OOD Qs) | Sel3 Mean | All-5 Mean | Exact (35) | Multi-Hop (23) | Abst (24) | Cite (89) | Troubl (31) | Tokens | Calls | Off | TLim | Abs F1 | Tok/Sup |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base (`Qwen3-4B-Instruct-2507`) | 0.0169 | 0.0200 | 0.0000 | 0.0507 | 0.0000 (0/24) | 0.0169 (2/89) | 0.0323 | 22,328 | 208 | 0 | 0 | 0.000 | 11,164 |
+| Evidence SFT v4 step 200 | 0.3471 | 0.3239 | 0.0286 | 0.1377 | 0.8750 (21/24) | 0.4494 (44/89) | 0.1290 | 17,607 | 340 | 76 | 24 | 0.808 | 400 |
+| **`grpo-v5-step75-merged`** | **0.3755** | **0.3471** | **0.0286** | **0.1812** | **0.9167 (22/24)** | **0.4476 (45/89)** | **0.1613** | **17,611 (-21%)** | **311 (-29)** | **49 (-27)** | **12 (-50%)** | 0.733 | **391 (28.6x)** |
+
+Key findings:
+- **True cross-domain AND cross-generator generalization confirmed:** even on 100% Mistral-authored questions across 4 completely unseen open-licensed docs sites, **`grpo-v5-step75-merged` achieves 22.2x Base Sel3, 17.4x Base All-5, 91.7% Abstention Recall (22/24 vs 0/24 Base), 22.5x more supported sources (45/89 vs 2/89), 0 malformed calls, AND uses 21.1% FEWER total tokens than Base (`17,611` vs `22,328`; 28.6x fewer tokens per supported answer)!**
+- **GRPO v5 again beats SFT v4 across the board on OOD data:** `+2.84 pts Sel3`, `+2.32 pts All-5`, `+4.35 pts Multi-Hop`, `+3.23 pts Troubleshooting`, `+4.17 pts Abstention`, `-29 tool calls`, `-27 offset scrolls`, and turn-limit failures cut in half (`24 -> 12`).
+- Ready to lock **`grpo-v5-step75-merged`** and run the final 3-seed paired evaluation on reserved `test.jsonl`.

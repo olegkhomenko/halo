@@ -1,0 +1,73 @@
+{
+  "purpose": "100% open-licensed fresh holdout benchmark authored by mistral-large-latest (zero overlap with train/val/test/gate and zero Kimi authorship).",
+  "writer_provider": "mistral",
+  "writer_model": "mistral-large-2512",
+  "target_quotas": {
+    "exact_parameter": 9,
+    "multi_hop": 8,
+    "troubleshooting": 7,
+    "abstention": 6
+  },
+  "batch_pages": 8,
+  "batch_cap": {
+    "exact_parameter": 4,
+    "multi_hop": 4,
+    "troubleshooting": 3,
+    "abstention": 3
+  },
+  "exclude_segments": [
+    "blog",
+    "changelog",
+    "release-notes",
+    "releases",
+    "pricing",
+    "community",
+    "careers",
+    "about",
+    "legal",
+    "privacy",
+    "terms",
+    "status",
+    "login",
+    "signup",
+    "search"
+  ],
+  "sites": [
+    {
+      "domain": "http-client",
+      "site": "httpx",
+      "license": "BSD-3-Clause",
+      "root_url": "https://www.python-httpx.org/",
+      "page_limit": 40,
+      "include_prefixes": [],
+      "extra_exclude_segments": ["contributing", "sponsors"]
+    },
+    {
+      "domain": "cli-framework",
+      "site": "click",
+      "license": "BSD-3-Clause",
+      "root_url": "https://click.palletsprojects.com/en/stable/",
+      "page_limit": 40,
+      "include_prefixes": ["/en/stable/"],
+      "extra_exclude_segments": ["changes", "license", "contributing"]
+    },
+    {
+      "domain": "testing",
+      "site": "pytest",
+      "license": "MIT",
+      "root_url": "https://docs.pytest.org/en/stable/",
+      "page_limit": 40,
+      "include_prefixes": ["/en/stable/"],
+      "extra_exclude_segments": ["changelog", "announce", "contributing", "sponsor"]
+    },
+    {
+      "domain": "web-server",
+      "site": "caddy",
+      "license": "Apache-2.0",
+      "root_url": "https://caddyserver.com/docs/",
+      "page_limit": 40,
+      "include_prefixes": ["/docs/"],
+      "extra_exclude_segments": ["download", "sponsors", "account"]
+    }
+  ]
+}

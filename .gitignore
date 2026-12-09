@@ -118,6 +118,7 @@ keys/
 # Halo-Frugal pipeline outputs (raw pages and generated datasets)
 project/raw_crawl/
 project/raw_crawl_scaled/
+project/raw_crawl_fresh/
 project/artifacts/
 
 # Local agent tooling (spec-kit scaffolding and installed skills/commands)
