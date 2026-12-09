@@ -242,7 +242,7 @@ def ensure_halo_environment() -> type:
     )
     from halo.inference.response import ENGINE_CUT_FINISH_REASONS  # noqa: PLC0415
 
-    from halo_frugal.rewards import WhiteCircleError, score_episode  # noqa: PLC0415
+    from halo_frugal.rewards import OUTPUT_TOKEN_BUDGET, WhiteCircleError, score_episode  # noqa: PLC0415
 
     def _parse_k(value: object) -> int:
         if isinstance(value, bool) or not isinstance(value, int):
@@ -291,6 +291,8 @@ def ensure_halo_environment() -> type:
             white_circle_environment_id: str = "",
             white_circle_region: str = "us",
             index_mode: str = "bm25",
+            token_budget: int = OUTPUT_TOKEN_BUDGET,
+            extra_call_penalty: float = 0.0,
             **kwargs: Any,
         ) -> None:
             self.index_dir = Path(index_dir)
@@ -302,6 +304,8 @@ def ensure_halo_environment() -> type:
             self.white_circle = bool(white_circle)
             self.white_circle_environment_id = white_circle_environment_id
             self.white_circle_region = white_circle_region
+            self.token_budget = int(token_budget)
+            self.extra_call_penalty = float(extra_call_penalty)
             self._pages = pages_by_url(self.index_dir)
             registry = NativeToolRegistry()
             registry.register(
@@ -419,6 +423,8 @@ def ensure_halo_environment() -> type:
                     white_circle=self.white_circle,
                     environment_id=self.white_circle_environment_id or None,
                     region=self.white_circle_region,
+                    token_budget=self.token_budget,
+                    extra_call_penalty=self.extra_call_penalty,
                 )
             except WhiteCircleError as exc:
                 trajectory.info[EPISODE_INVALID_KEY] = True

@@ -1,0 +1,84 @@
+# Aligned Environmental GRPO v3 warm-started from merged Evidence SFT v3 (Tier-2 scaled corpus).
+# Fixes GRPO v2b reward loopholes:
+#   - token_budget=110 (active across the observed 100-250 token rollout range)
+#   - extra_call_penalty=0.04 (continuous cost past 2 tool calls even when correctness < 1)
+#   - turn_overflow_penalty=0.25 (explicit negative shaping on max_turns overflow)
+#   - 1,922 unique open-licensed Tier-2 prompts over 1,065 indexed pages (zero prompt repeats)
+#   - White Circle full-trajectory grounding verification ON + tighter KL anchor (beta=0.03)
+
+model_name_or_path: /outputs/sft-v3-merged
+attn_implementation: flash_attention_2
+
+use_peft: true
+lora_r: 32
+lora_alpha: 64
+lora_target_modules:
+- q_proj
+- k_proj
+- v_proj
+- o_proj
+- gate_proj
+- up_proj
+- down_proj
+
+environment_type: docs_index
+max_turns: 4
+rewards:
+- source: environment
+environment_kwargs:
+  index_dir: /outputs/scaled-train/index/train
+  index_mode: bm25
+  white_circle: true
+  white_circle_region: us
+  token_budget: 110
+  extra_call_penalty: 0.04
+  turn_overflow_penalty: 0.25
+
+rollout_backend: vllm
+rollout_server_url: "http://127.0.0.1:8000"
+rollout_group_port: 51216
+rollout_connection_timeout: 600.0
+rollout_temperature: 1.0
+rollout_max_tokens: 512
+rollout_actor_budget: 4
+
+dataset: /outputs/scaled-train/train_scaled.jsonl
+prompt_field: question
+answer_field: answer
+context_fields:
+- question
+- answer
+- required_facts
+- gold_quotes
+- gold_urls
+- is_answerable
+- question_type
+test_size: 0.01
+
+num_generations: 8
+num_generations_eval: 4
+beta: 0.03
+num_iterations: 1
+epsilon: 0.2
+scale_rewards: batch
+
+per_device_train_batch_size: 8
+per_device_eval_batch_size: 4
+gradient_accumulation_steps: 2
+max_steps: 80
+learning_rate: 8.0e-06
+lr_scheduler_type: cosine
+warmup_steps: 5
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+output_dir: /outputs/grpo-qwen3-4b-v3
+eval_strategy: "no"
+save_strategy: steps
+save_steps: 20
+save_only_model: true
+save_total_limit: 5
+logging_steps: 1
+logging_first_step: true
+report_to: "none"
+dataloader_num_workers: 0

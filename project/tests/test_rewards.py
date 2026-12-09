@@ -494,6 +494,71 @@ class RewardTests(unittest.TestCase):
         self.assertFalse(breakdown.white_circle_applied)
         self.assertEqual(transport.calls, [])
 
+    def test_custom_token_budget_and_continuous_extra_call_penalty(self) -> None:
+        concise = score_episode(
+            _answerable(),
+            "30 seconds",
+            tool_calls=2,
+            total_tokens=90,
+            opened_urls=[URL],
+            pages_by_url=PAGES,
+            white_circle=False,
+            token_budget=110,
+            extra_call_penalty=0.04,
+        )
+        verbose = score_episode(
+            _answerable(),
+            "30 seconds",
+            tool_calls=2,
+            total_tokens=200,
+            opened_urls=[URL],
+            pages_by_url=PAGES,
+            white_circle=False,
+            token_budget=110,
+            extra_call_penalty=0.04,
+        )
+        self.assertGreater(concise.frugality, verbose.frugality)
+        self.assertGreater(concise.reward, verbose.reward)
+
+        miss_two = score_episode(
+            _answerable(),
+            "wrong answer",
+            tool_calls=2,
+            total_tokens=80,
+            opened_urls=[URL],
+            pages_by_url=PAGES,
+            white_circle=False,
+            token_budget=110,
+            extra_call_penalty=0.04,
+        )
+        miss_four = score_episode(
+            _answerable(),
+            "wrong answer",
+            tool_calls=4,
+            total_tokens=80,
+            opened_urls=[URL],
+            pages_by_url=PAGES,
+            white_circle=False,
+            token_budget=110,
+            extra_call_penalty=0.04,
+        )
+        self.assertAlmostEqual(miss_two.reward, 0.25)
+        self.assertAlmostEqual(miss_four.reward, 0.17)
+        self.assertLess(miss_four.reward, miss_two.reward)
+
+        empty_miss_four = score_episode(
+            _answerable(),
+            "wrong answer",
+            tool_calls=4,
+            total_tokens=80,
+            opened_urls=[],
+            pages_by_url=PAGES,
+            white_circle=False,
+            token_budget=110,
+            extra_call_penalty=0.04,
+        )
+        self.assertAlmostEqual(empty_miss_four.reward, -0.08)
+
 
 class ReportTests(unittest.TestCase):
     def test_pareto_drops_dominated_and_null_quality(self) -> None:

@@ -182,13 +182,19 @@ def citation_score(
     return hits / len(quotes)
 
 
-def frugality_score(correctness: float, tool_calls: int, output_tokens: int) -> float:
+def frugality_score(
+    correctness: float,
+    tool_calls: int,
+    output_tokens: int,
+    *,
+    token_budget: int = OUTPUT_TOKEN_BUDGET,
+) -> float:
     """Bonus only for a fully correct answer. Extra calls past 2 and extra tokens cost it."""
     if correctness < 1.0:
         return 0.0
     score = 1.0
     score -= FRUGALITY_CALL_PENALTY * max(0, tool_calls - TOOL_CALL_BUDGET)
-    score -= FRUGALITY_TOKEN_PENALTY * max(0, output_tokens - OUTPUT_TOKEN_BUDGET)
+    score -= FRUGALITY_TOKEN_PENALTY * max(0, output_tokens - token_budget)
     return max(0.0, score)
 
 
@@ -429,12 +435,14 @@ def score_episode(
     api_key: str | None = None,
     environment_id: str | None = None,
     region: str = "us",
+    token_budget: int = OUTPUT_TOKEN_BUDGET,
+    extra_call_penalty: float = 0.0,
 ) -> RewardBreakdown:
     """Core reward, then the White Circle penalty when the check is on."""
     _require_record(record)
     correctness = correctness_score(record, answer)
     citation = citation_score(record, answer, opened_urls, pages_by_url, observations=observations)
-    frugality = frugality_score(correctness, tool_calls, total_tokens)
+    frugality = frugality_score(correctness, tool_calls, total_tokens, token_budget=token_budget)
     core = _clamp(
         CORRECTNESS_WEIGHT * correctness + CITATION_WEIGHT * citation + FRUGALITY_WEIGHT * frugality
     )
@@ -462,8 +470,11 @@ def score_episode(
         )
     unique = tuple(dict.fromkeys(flags))
     penalty = min(1.0, WHITE_CIRCLE_FLAG_PENALTY * len(unique)) if applied else 0.0
+    call_cost = extra_call_penalty * max(0, tool_calls - TOOL_CALL_BUDGET) if extra_call_penalty > 0.0 else 0.0
+    raw_reward = core - call_cost - penalty
+    reward = max(-1.0, min(1.0, raw_reward)) if extra_call_penalty > 0.0 else _clamp(raw_reward)
     return RewardBreakdown(
-        reward=_clamp(core - penalty),
+        reward=reward,
         correctness=correctness,
         citation=citation,
         frugality=frugality,
