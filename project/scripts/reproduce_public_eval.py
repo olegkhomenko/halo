@@ -5,7 +5,7 @@ zero-Kimi Mistral holdout (`okkkk3/halo-frugal-open-docs`, eval/fresh_holdout).
 
 Usage inside the public Halo 1.3.0 Docker image (1 GPU):
   # Score one model (finetune.eval_command mode):
-  python project/scripts/reproduce_public_eval.py --checkpoint okkkk3/halo-frugal-qwen3-4b-grpo-v5 --seed 0
+  python project/scripts/reproduce_public_eval.py --checkpoint okkkk3/halo-frugal-ministral3-8b-grpo-v1 --seed 0
 
   # Score base vs trained side-by-side (run.command mode):
   python project/scripts/reproduce_public_eval.py --compare-base --seed 0
@@ -23,9 +23,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "project" / "src"))
 sys.path.insert(0, str(ROOT / "project" / "scripts"))
 
-DEFAULT_BASE = "Qwen/Qwen3-4B-Instruct-2507"
-DEFAULT_BASE_REV = "cdbee75f17c01a7cc42f958dc650907174af0554"
-DEFAULT_CANDIDATE = "okkkk3/halo-frugal-qwen3-4b-grpo-v5"
+DEFAULT_BASE = "mistralai/Ministral-3-8B-Instruct-2512-BF16"
+DEFAULT_BASE_REV = "fb3313d27dd71163eb24636a1845883489b542f2"
+DEFAULT_CANDIDATE = "okkkk3/halo-frugal-ministral3-8b-grpo-v1"
 DEFAULT_DATASET_REPO = "okkkk3/halo-frugal-open-docs"
 
 

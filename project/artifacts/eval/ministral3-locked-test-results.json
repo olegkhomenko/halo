@@ -1,0 +1,1104 @@
+{
+  "split": "test",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "attempted_per_run": 80,
+  "base_model": {
+    "id": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+    "revision": "fb3313d27dd71163eb24636a1845883489b542f2"
+  },
+  "candidate_model": {
+    "id": "okkkk3/halo-frugal-ministral3-8b-grpo-v1",
+    "source_run": "okkkk3/6b1abfd3a2c5a64bfd8c8c8d",
+    "checkpoint": "checkpoint-25"
+  },
+  "input_digests": {
+    "test.jsonl": "11c1df782b2d7790985351a1b4119d6c6766949657c751a3303c9770068767b0",
+    "index/test/documents.json": "22cd9c57b943f300f1889e2c7f1b3eb8391227b8f23ec7441b1a89b8657efc1e",
+    "index/test/bm25.json": "326711d7fc7a79f6f4cd0d0a38241e242a08ad3c7d1436a7967363b195fa5561",
+    "index/test/hybrid.json": "3e256cbf88c921d60130778ab0b10df58e6a6c6ddd2510076044ae0feeb661f2"
+  },
+  "scorer_sha256": {
+    "eval_model.py": "414b411d2724aac60013388ac5ebd073d273a29c27f969b3f8e1b4887cd8812f",
+    "checkpoint_completer.py": "601d3fd3d61f807cd297db4280dd8d26ac3a16f0ff65fccb805749e0c8047d20",
+    "eval_agent.py": "bdca77bafc4f96a852f7405429edd5598b6a3c97a9a1b84a90a8c4ca85e606c1",
+    "eval_score.py": "f4805e13ab2bdef6567914ab3f0f5b10439e397096c01ef41573cccecbb0ae69",
+    "index_store.py": "543ab3b86c48556a83cc784555e9aa07c850b1bb0f4e3a17b95915cfd78b5992"
+  },
+  "decoding": {
+    "do_sample": false,
+    "max_new_tokens_per_turn": 512,
+    "max_rounds": 4,
+    "passage_characters": 2000,
+    "token_unit": "generated_tokens"
+  },
+  "three_seed_means": {
+    "base": {
+      "sel3": 0.041666666666666664,
+      "all5": 0.10314814814814816,
+      "exact_parameter": 0.0,
+      "multi_hop": 0.125,
+      "abstention_accuracy": 0.0,
+      "citation_precision": 0.11574074074074074,
+      "troubleshooting": 0.275,
+      "total_tokens": 14346.0,
+      "tool_calls": 265.3333333333333,
+      "offset_calls": 0.0,
+      "malformed_calls": 0.0,
+      "turn_limit": 21.333333333333332,
+      "supported_sources": 10.333333333333334,
+      "false_abstentions": 0.0,
+      "tokens_per_supported_source": 1390.2242424242424,
+      "wall_time_s": 410.44757627933325
+    },
+    "ministral3_grpo_v1_step25": {
+      "sel3": 0.5651455026455027,
+      "all5": 0.5750595238095237,
+      "exact_parameter": 0.2857142857142857,
+      "multi_hop": 0.40972222222222227,
+      "abstention_accuracy": 1.0,
+      "citation_precision": 0.5298611111111111,
+      "troubleshooting": 0.65,
+      "total_tokens": 14786.666666666666,
+      "tool_calls": 194.66666666666666,
+      "offset_calls": 0.0,
+      "malformed_calls": 0.0,
+      "turn_limit": 0.0,
+      "supported_sources": 50.0,
+      "false_abstentions": 0.0,
+      "tokens_per_supported_source": 295.73333333333335,
+      "wall_time_s": 314.67271844133325
+    }
+  },
+  "runs": [
+    {
+      "model": "base",
+      "seed": 0,
+      "report": {
+        "seed": 0,
+        "checkpoint": "/mnt/halo/hf/hub/models--mistralai--Ministral-3-8B-Instruct-2512-BF16/snapshots/fb3313d27dd71163eb24636a1845883489b542f2",
+        "exact_parameter": 0.0,
+        "multi_hop": 0.125,
+        "abstention_accuracy": 0.0,
+        "citation_precision": 0.1087962962962963,
+        "troubleshooting": 0.275,
+        "metrics": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 28,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 3.0,
+            "denominator": 24,
+            "value": 0.125
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 7.833333333333333,
+            "denominator": 72,
+            "value": 0.1087962962962963
+          },
+          "troubleshooting": {
+            "score_sum": 5.5,
+            "denominator": 20,
+            "value": 0.275
+          }
+        },
+        "site_metrics": {
+          "adyen": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 0.0,
+              "denominator": 6,
+              "value": 0.0
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 1.5,
+              "denominator": 18,
+              "value": 0.08333333333333333
+            },
+            "troubleshooting": {
+              "score_sum": 1.5,
+              "denominator": 5,
+              "value": 0.3
+            }
+          },
+          "convex": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 2.5,
+              "denominator": 6,
+              "value": 0.4166666666666667
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 1.0,
+              "denominator": 18,
+              "value": 0.05555555555555555
+            },
+            "troubleshooting": {
+              "score_sum": 1.0,
+              "denominator": 5,
+              "value": 0.2
+            }
+          },
+          "posthog": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 0.0,
+              "denominator": 6,
+              "value": 0.0
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 2.0,
+              "denominator": 18,
+              "value": 0.1111111111111111
+            },
+            "troubleshooting": {
+              "score_sum": 2.0,
+              "denominator": 5,
+              "value": 0.4
+            }
+          },
+          "qdrant": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 0.5,
+              "denominator": 6,
+              "value": 0.08333333333333333
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 3.3333333333333335,
+              "denominator": 18,
+              "value": 0.1851851851851852
+            },
+            "troubleshooting": {
+              "score_sum": 1.0,
+              "denominator": 5,
+              "value": 0.2
+            }
+          }
+        },
+        "attempted": 80,
+        "total_tokens": 14335,
+        "tool_calls": 264,
+        "wall_time_s": 430.7722794679998,
+        "malformed_calls": 0,
+        "parsed_calls": 264,
+        "total_calls": 264,
+        "quality_versus_cost": {
+          "quality": 0.09583333333333334,
+          "total_tokens": 14335,
+          "tool_calls": 264,
+          "wall_time_s": 430.7722794679998
+        },
+        "hardware": "NVIDIA H100 80GB HBM3",
+        "summary_counts": {
+          "questions": 80,
+          "supported_sources": 10,
+          "turn_limit_hits": 21,
+          "false_abstentions": 0,
+          "offset_calls": 0
+        }
+      }
+    },
+    {
+      "model": "base",
+      "seed": 1,
+      "report": {
+        "seed": 1,
+        "checkpoint": "/mnt/halo/hf/hub/models--mistralai--Ministral-3-8B-Instruct-2512-BF16/snapshots/fb3313d27dd71163eb24636a1845883489b542f2",
+        "exact_parameter": 0.0,
+        "multi_hop": 0.125,
+        "abstention_accuracy": 0.0,
+        "citation_precision": 0.11342592592592592,
+        "troubleshooting": 0.275,
+        "metrics": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 28,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 3.0,
+            "denominator": 24,
+            "value": 0.125
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 8.166666666666666,
+            "denominator": 72,
+            "value": 0.11342592592592592
+          },
+          "troubleshooting": {
+            "score_sum": 5.5,
+            "denominator": 20,
+            "value": 0.275
+          }
+        },
+        "site_metrics": {
+          "adyen": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 0.0,
+              "denominator": 6,
+              "value": 0.0
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 1.5,
+              "denominator": 18,
+              "value": 0.08333333333333333
+            },
+            "troubleshooting": {
+              "score_sum": 1.5,
+              "denominator": 5,
+              "value": 0.3
+            }
+          },
+          "convex": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 2.5,
+              "denominator": 6,
+              "value": 0.4166666666666667
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 1.6666666666666665,
+              "denominator": 18,
+              "value": 0.09259259259259259
+            },
+            "troubleshooting": {
+              "score_sum": 1.0,
+              "denominator": 5,
+              "value": 0.2
+            }
+          },
+          "posthog": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 0.0,
+              "denominator": 6,
+              "value": 0.0
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 2.0,
+              "denominator": 18,
+              "value": 0.1111111111111111
+            },
+            "troubleshooting": {
+              "score_sum": 2.0,
+              "denominator": 5,
+              "value": 0.4
+            }
+          },
+          "qdrant": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 0.5,
+              "denominator": 6,
+              "value": 0.08333333333333333
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 3.0,
+              "denominator": 18,
+              "value": 0.16666666666666666
+            },
+            "troubleshooting": {
+              "score_sum": 1.0,
+              "denominator": 5,
+              "value": 0.2
+            }
+          }
+        },
+        "attempted": 80,
+        "total_tokens": 14059,
+        "tool_calls": 266,
+        "wall_time_s": 364.1077789149998,
+        "malformed_calls": 0,
+        "parsed_calls": 266,
+        "total_calls": 266,
+        "quality_versus_cost": {
+          "quality": 0.09791666666666667,
+          "total_tokens": 14059,
+          "tool_calls": 266,
+          "wall_time_s": 364.1077789149998
+        },
+        "hardware": "NVIDIA H100 80GB HBM3",
+        "summary_counts": {
+          "questions": 80,
+          "supported_sources": 10,
+          "turn_limit_hits": 22,
+          "false_abstentions": 0,
+          "offset_calls": 0
+        }
+      }
+    },
+    {
+      "model": "base",
+      "seed": 2,
+      "report": {
+        "seed": 2,
+        "checkpoint": "/mnt/halo/hf/hub/models--mistralai--Ministral-3-8B-Instruct-2512-BF16/snapshots/fb3313d27dd71163eb24636a1845883489b542f2",
+        "exact_parameter": 0.0,
+        "multi_hop": 0.125,
+        "abstention_accuracy": 0.0,
+        "citation_precision": 0.125,
+        "troubleshooting": 0.275,
+        "metrics": {
+          "exact_parameter": {
+            "score_sum": 0.0,
+            "denominator": 28,
+            "value": 0.0
+          },
+          "multi_hop": {
+            "score_sum": 3.0,
+            "denominator": 24,
+            "value": 0.125
+          },
+          "abstention_accuracy": {
+            "score_sum": 0.0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "citation_precision": {
+            "score_sum": 9.0,
+            "denominator": 72,
+            "value": 0.125
+          },
+          "troubleshooting": {
+            "score_sum": 5.5,
+            "denominator": 20,
+            "value": 0.275
+          }
+        },
+        "site_metrics": {
+          "adyen": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 0.0,
+              "denominator": 6,
+              "value": 0.0
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 1.5,
+              "denominator": 18,
+              "value": 0.08333333333333333
+            },
+            "troubleshooting": {
+              "score_sum": 1.5,
+              "denominator": 5,
+              "value": 0.3
+            }
+          },
+          "convex": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 2.5,
+              "denominator": 6,
+              "value": 0.4166666666666667
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 1.6666666666666665,
+              "denominator": 18,
+              "value": 0.09259259259259259
+            },
+            "troubleshooting": {
+              "score_sum": 1.0,
+              "denominator": 5,
+              "value": 0.2
+            }
+          },
+          "posthog": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 0.0,
+              "denominator": 6,
+              "value": 0.0
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 2.0,
+              "denominator": 18,
+              "value": 0.1111111111111111
+            },
+            "troubleshooting": {
+              "score_sum": 2.0,
+              "denominator": 5,
+              "value": 0.4
+            }
+          },
+          "qdrant": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 0.5,
+              "denominator": 6,
+              "value": 0.08333333333333333
+            },
+            "abstention_accuracy": {
+              "score_sum": 0.0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "citation_precision": {
+              "score_sum": 3.8333333333333335,
+              "denominator": 18,
+              "value": 0.21296296296296297
+            },
+            "troubleshooting": {
+              "score_sum": 1.0,
+              "denominator": 5,
+              "value": 0.2
+            }
+          }
+        },
+        "attempted": 80,
+        "total_tokens": 14644,
+        "tool_calls": 266,
+        "wall_time_s": 436.46267045500014,
+        "malformed_calls": 0,
+        "parsed_calls": 266,
+        "total_calls": 266,
+        "quality_versus_cost": {
+          "quality": 0.10625,
+          "total_tokens": 14644,
+          "tool_calls": 266,
+          "wall_time_s": 436.46267045500014
+        },
+        "hardware": "NVIDIA H100 80GB HBM3",
+        "summary_counts": {
+          "questions": 80,
+          "supported_sources": 11,
+          "turn_limit_hits": 21,
+          "false_abstentions": 0,
+          "offset_calls": 0
+        }
+      }
+    },
+    {
+      "model": "ministral3_grpo_v1_step25",
+      "seed": 0,
+      "report": {
+        "seed": 0,
+        "checkpoint": "/mnt/halo/halo-frugal/merged/ministral3-grpo-v1-step25-merged",
+        "exact_parameter": 0.2857142857142857,
+        "multi_hop": 0.40972222222222227,
+        "abstention_accuracy": 1.0,
+        "citation_precision": 0.5298611111111111,
+        "troubleshooting": 0.65,
+        "metrics": {
+          "exact_parameter": {
+            "score_sum": 8.0,
+            "denominator": 28,
+            "value": 0.2857142857142857
+          },
+          "multi_hop": {
+            "score_sum": 9.833333333333334,
+            "denominator": 24,
+            "value": 0.40972222222222227
+          },
+          "abstention_accuracy": {
+            "score_sum": 8.0,
+            "denominator": 8,
+            "value": 1.0
+          },
+          "citation_precision": {
+            "score_sum": 38.15,
+            "denominator": 72,
+            "value": 0.5298611111111111
+          },
+          "troubleshooting": {
+            "score_sum": 13.0,
+            "denominator": 20,
+            "value": 0.65
+          }
+        },
+        "site_metrics": {
+          "adyen": {
+            "exact_parameter": {
+              "score_sum": 3.0,
+              "denominator": 7,
+              "value": 0.42857142857142855
+            },
+            "multi_hop": {
+              "score_sum": 2.0,
+              "denominator": 6,
+              "value": 0.3333333333333333
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 10.166666666666666,
+              "denominator": 18,
+              "value": 0.5648148148148148
+            },
+            "troubleshooting": {
+              "score_sum": 3.5,
+              "denominator": 5,
+              "value": 0.7
+            }
+          },
+          "convex": {
+            "exact_parameter": {
+              "score_sum": 4.0,
+              "denominator": 7,
+              "value": 0.5714285714285714
+            },
+            "multi_hop": {
+              "score_sum": 3.5,
+              "denominator": 6,
+              "value": 0.5833333333333334
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 12.983333333333333,
+              "denominator": 18,
+              "value": 0.7212962962962962
+            },
+            "troubleshooting": {
+              "score_sum": 4.5,
+              "denominator": 5,
+              "value": 0.9
+            }
+          },
+          "posthog": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 2.5,
+              "denominator": 6,
+              "value": 0.4166666666666667
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 6.166666666666667,
+              "denominator": 18,
+              "value": 0.3425925925925926
+            },
+            "troubleshooting": {
+              "score_sum": 2.0,
+              "denominator": 5,
+              "value": 0.4
+            }
+          },
+          "qdrant": {
+            "exact_parameter": {
+              "score_sum": 1.0,
+              "denominator": 7,
+              "value": 0.14285714285714285
+            },
+            "multi_hop": {
+              "score_sum": 1.8333333333333333,
+              "denominator": 6,
+              "value": 0.3055555555555555
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 8.833333333333334,
+              "denominator": 18,
+              "value": 0.49074074074074076
+            },
+            "troubleshooting": {
+              "score_sum": 3.0,
+              "denominator": 5,
+              "value": 0.6
+            }
+          }
+        },
+        "attempted": 80,
+        "total_tokens": 14760,
+        "tool_calls": 195,
+        "wall_time_s": 324.4272446370001,
+        "malformed_calls": 0,
+        "parsed_calls": 195,
+        "total_calls": 195,
+        "quality_versus_cost": {
+          "quality": 0.5186458333333334,
+          "total_tokens": 14760,
+          "tool_calls": 195,
+          "wall_time_s": 324.4272446370001
+        },
+        "hardware": "NVIDIA H100 80GB HBM3",
+        "summary_counts": {
+          "questions": 80,
+          "supported_sources": 50,
+          "turn_limit_hits": 0,
+          "false_abstentions": 0,
+          "offset_calls": 0
+        }
+      }
+    },
+    {
+      "model": "ministral3_grpo_v1_step25",
+      "seed": 1,
+      "report": {
+        "seed": 1,
+        "checkpoint": "/mnt/halo/halo-frugal/merged/ministral3-grpo-v1-step25-merged",
+        "exact_parameter": 0.2857142857142857,
+        "multi_hop": 0.40972222222222227,
+        "abstention_accuracy": 1.0,
+        "citation_precision": 0.5298611111111111,
+        "troubleshooting": 0.65,
+        "metrics": {
+          "exact_parameter": {
+            "score_sum": 8.0,
+            "denominator": 28,
+            "value": 0.2857142857142857
+          },
+          "multi_hop": {
+            "score_sum": 9.833333333333334,
+            "denominator": 24,
+            "value": 0.40972222222222227
+          },
+          "abstention_accuracy": {
+            "score_sum": 8.0,
+            "denominator": 8,
+            "value": 1.0
+          },
+          "citation_precision": {
+            "score_sum": 38.15,
+            "denominator": 72,
+            "value": 0.5298611111111111
+          },
+          "troubleshooting": {
+            "score_sum": 13.0,
+            "denominator": 20,
+            "value": 0.65
+          }
+        },
+        "site_metrics": {
+          "adyen": {
+            "exact_parameter": {
+              "score_sum": 3.0,
+              "denominator": 7,
+              "value": 0.42857142857142855
+            },
+            "multi_hop": {
+              "score_sum": 2.0,
+              "denominator": 6,
+              "value": 0.3333333333333333
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 10.166666666666666,
+              "denominator": 18,
+              "value": 0.5648148148148148
+            },
+            "troubleshooting": {
+              "score_sum": 3.5,
+              "denominator": 5,
+              "value": 0.7
+            }
+          },
+          "convex": {
+            "exact_parameter": {
+              "score_sum": 4.0,
+              "denominator": 7,
+              "value": 0.5714285714285714
+            },
+            "multi_hop": {
+              "score_sum": 3.5,
+              "denominator": 6,
+              "value": 0.5833333333333334
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 12.983333333333333,
+              "denominator": 18,
+              "value": 0.7212962962962962
+            },
+            "troubleshooting": {
+              "score_sum": 4.5,
+              "denominator": 5,
+              "value": 0.9
+            }
+          },
+          "posthog": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 2.5,
+              "denominator": 6,
+              "value": 0.4166666666666667
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 6.166666666666667,
+              "denominator": 18,
+              "value": 0.3425925925925926
+            },
+            "troubleshooting": {
+              "score_sum": 2.0,
+              "denominator": 5,
+              "value": 0.4
+            }
+          },
+          "qdrant": {
+            "exact_parameter": {
+              "score_sum": 1.0,
+              "denominator": 7,
+              "value": 0.14285714285714285
+            },
+            "multi_hop": {
+              "score_sum": 1.8333333333333333,
+              "denominator": 6,
+              "value": 0.3055555555555555
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 8.833333333333334,
+              "denominator": 18,
+              "value": 0.49074074074074076
+            },
+            "troubleshooting": {
+              "score_sum": 3.0,
+              "denominator": 5,
+              "value": 0.6
+            }
+          }
+        },
+        "attempted": 80,
+        "total_tokens": 14808,
+        "tool_calls": 194,
+        "wall_time_s": 295.140384256,
+        "malformed_calls": 0,
+        "parsed_calls": 194,
+        "total_calls": 194,
+        "quality_versus_cost": {
+          "quality": 0.5186458333333334,
+          "total_tokens": 14808,
+          "tool_calls": 194,
+          "wall_time_s": 295.140384256
+        },
+        "hardware": "NVIDIA H100 80GB HBM3",
+        "summary_counts": {
+          "questions": 80,
+          "supported_sources": 50,
+          "turn_limit_hits": 0,
+          "false_abstentions": 0,
+          "offset_calls": 0
+        }
+      }
+    },
+    {
+      "model": "ministral3_grpo_v1_step25",
+      "seed": 2,
+      "report": {
+        "seed": 2,
+        "checkpoint": "/mnt/halo/halo-frugal/merged/ministral3-grpo-v1-step25-merged",
+        "exact_parameter": 0.2857142857142857,
+        "multi_hop": 0.40972222222222227,
+        "abstention_accuracy": 1.0,
+        "citation_precision": 0.5298611111111111,
+        "troubleshooting": 0.65,
+        "metrics": {
+          "exact_parameter": {
+            "score_sum": 8.0,
+            "denominator": 28,
+            "value": 0.2857142857142857
+          },
+          "multi_hop": {
+            "score_sum": 9.833333333333334,
+            "denominator": 24,
+            "value": 0.40972222222222227
+          },
+          "abstention_accuracy": {
+            "score_sum": 8.0,
+            "denominator": 8,
+            "value": 1.0
+          },
+          "citation_precision": {
+            "score_sum": 38.15,
+            "denominator": 72,
+            "value": 0.5298611111111111
+          },
+          "troubleshooting": {
+            "score_sum": 13.0,
+            "denominator": 20,
+            "value": 0.65
+          }
+        },
+        "site_metrics": {
+          "adyen": {
+            "exact_parameter": {
+              "score_sum": 3.0,
+              "denominator": 7,
+              "value": 0.42857142857142855
+            },
+            "multi_hop": {
+              "score_sum": 2.0,
+              "denominator": 6,
+              "value": 0.3333333333333333
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 10.166666666666666,
+              "denominator": 18,
+              "value": 0.5648148148148148
+            },
+            "troubleshooting": {
+              "score_sum": 3.5,
+              "denominator": 5,
+              "value": 0.7
+            }
+          },
+          "convex": {
+            "exact_parameter": {
+              "score_sum": 4.0,
+              "denominator": 7,
+              "value": 0.5714285714285714
+            },
+            "multi_hop": {
+              "score_sum": 3.5,
+              "denominator": 6,
+              "value": 0.5833333333333334
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 12.983333333333333,
+              "denominator": 18,
+              "value": 0.7212962962962962
+            },
+            "troubleshooting": {
+              "score_sum": 4.5,
+              "denominator": 5,
+              "value": 0.9
+            }
+          },
+          "posthog": {
+            "exact_parameter": {
+              "score_sum": 0.0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "multi_hop": {
+              "score_sum": 2.5,
+              "denominator": 6,
+              "value": 0.4166666666666667
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 6.166666666666667,
+              "denominator": 18,
+              "value": 0.3425925925925926
+            },
+            "troubleshooting": {
+              "score_sum": 2.0,
+              "denominator": 5,
+              "value": 0.4
+            }
+          },
+          "qdrant": {
+            "exact_parameter": {
+              "score_sum": 1.0,
+              "denominator": 7,
+              "value": 0.14285714285714285
+            },
+            "multi_hop": {
+              "score_sum": 1.8333333333333333,
+              "denominator": 6,
+              "value": 0.3055555555555555
+            },
+            "abstention_accuracy": {
+              "score_sum": 2.0,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "citation_precision": {
+              "score_sum": 8.833333333333334,
+              "denominator": 18,
+              "value": 0.49074074074074076
+            },
+            "troubleshooting": {
+              "score_sum": 3.0,
+              "denominator": 5,
+              "value": 0.6
+            }
+          }
+        },
+        "attempted": 80,
+        "total_tokens": 14792,
+        "tool_calls": 195,
+        "wall_time_s": 324.4505264309997,
+        "malformed_calls": 0,
+        "parsed_calls": 195,
+        "total_calls": 195,
+        "quality_versus_cost": {
+          "quality": 0.5186458333333334,
+          "total_tokens": 14792,
+          "tool_calls": 195,
+          "wall_time_s": 324.4505264309997
+        },
+        "hardware": "NVIDIA H100 80GB HBM3",
+        "summary_counts": {
+          "questions": 80,
+          "supported_sources": 50,
+          "turn_limit_hits": 0,
+          "false_abstentions": 0,
+          "offset_calls": 0
+        }
+      }
+    }
+  ]
+}

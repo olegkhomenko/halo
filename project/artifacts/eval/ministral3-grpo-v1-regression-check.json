@@ -1,0 +1,76 @@
+{
+  "base": {
+    "model_path": "/mnt/halo/hf/hub/models--mistralai--Ministral-3-8B-Instruct-2512-BF16/snapshots/fb3313d27dd71163eb24636a1845883489b542f2",
+    "gsm8k_total": 100,
+    "gsm8k_correct": 84,
+    "gsm8k_accuracy": 0.84,
+    "gsm8k_format_bleed": 0,
+    "chat_total": 20,
+    "chat_format_bleed": 0,
+    "chat_mean_chars": 934.9,
+    "chat_samples": [
+      {
+        "prompt": "Write a Python function `is_palindrome(s: str) -> bool` that ignores case and non-alphanumeric characters.",
+        "bleed": false,
+        "response_preview": "Here's a Python function `is_palindrome(s: str) -> bool` that checks if a given string is a palindrome, ignoring case and non-alphanumeric characters:\n\n```python\nimport re\n\ndef is_palindrome(s: str) -> bool:\n    # Remove"
+      },
+      {
+        "prompt": "Explain the difference between a process and a thread in three concise bullet points.",
+        "bleed": false,
+        "response_preview": "Here\u2019s a concise breakdown of the key differences between a **process** and a **thread**:\n\n- **Scope & Isolation**:\n  - **Process**: An independent execution unit with its own memory space, resources (CPU, memory, files)"
+      },
+      {
+        "prompt": "Convert the binary number 110101 to decimal and show the calculation.",
+        "bleed": false,
+        "response_preview": "To convert the binary number **110101** to decimal, we can use the positional values of each bit in the binary number. Each digit in a binary number represents a power of 2, starting from the right (which is \\(2^0\\)).\n\nH"
+      },
+      {
+        "prompt": "Write a SQL query to find the top 3 customers by total order amount from tables `customers(id, name)` and `orders(id, customer_id, amount)`.",
+        "bleed": false,
+        "response_preview": "Here's a SQL query to find the top 3 customers by total order amount from the `customers` and `orders` tables:\n\n```sql\nSELECT\n    c.id AS customer_id,\n    c.name AS customer_name,\n    SUM(o.amount) AS total_order_amount\n"
+      },
+      {
+        "prompt": "What is the time complexity of binary search on a sorted array of length n, and why?",
+        "bleed": false,
+        "response_preview": "The time complexity of **binary search** on a **sorted array of length \\( n \\)** is **\\( O(\\log n) \\)**.\n\n### **Why?**\nBinary search works by repeatedly dividing the search interval in half. Here's the reasoning:\n\n1. **D"
+      }
+    ]
+  },
+  "candidate": {
+    "model_path": "/mnt/halo/halo-frugal/merged/ministral3-grpo-v1-step25-merged",
+    "gsm8k_total": 100,
+    "gsm8k_correct": 75,
+    "gsm8k_accuracy": 0.75,
+    "gsm8k_format_bleed": 0,
+    "chat_total": 20,
+    "chat_format_bleed": 0,
+    "chat_mean_chars": 293.7,
+    "chat_samples": [
+      {
+        "prompt": "Write a Python function `is_palindrome(s: str) -> bool` that ignores case and non-alphanumeric characters.",
+        "bleed": false,
+        "response_preview": "```python\ndef is_palindrome(s: str) -> bool:\n    s = s.lower()\n    s = ''.join(c for c in s if c.isalnum())\n    return s == s[::-1]\n```"
+      },
+      {
+        "prompt": "Explain the difference between a process and a thread in three concise bullet points.",
+        "bleed": false,
+        "response_preview": "- A process is an instance of a running program, while a thread is a smaller unit of execution within a process.\n- A process has its own memory space, while threads share the same memory space as their parent process.\n- "
+      },
+      {
+        "prompt": "Convert the binary number 110101 to decimal and show the calculation.",
+        "bleed": false,
+        "response_preview": "The binary number 110101 can be converted to decimal by multiplying each digit by 2 raised to the power of its position, starting from the right. The calculation is as follows:\n\n1 * 2^5 + 1 * 2^4 + 0 * 2^3 + 1 * 2^2 + 0 "
+      },
+      {
+        "prompt": "Write a SQL query to find the top 3 customers by total order amount from tables `customers(id, name)` and `orders(id, customer_id, amount)`.",
+        "bleed": false,
+        "response_preview": "SELECT c.name, SUM(o.amount) AS total_amount\nFROM customers c\nJOIN orders o ON c.id = o.customer_id\nGROUP BY c.id, c.name\nORDER BY total_amount DESC\nLIMIT 3;"
+      },
+      {
+        "prompt": "What is the time complexity of binary search on a sorted array of length n, and why?",
+        "bleed": false,
+        "response_preview": "The time complexity of binary search on a sorted array of length n is O(log n). This is because binary search works by repeatedly dividing the search interval in half, which reduces the size of the search space by half w"
+      }
+    ]
+  }
+}

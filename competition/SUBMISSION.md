@@ -2,32 +2,31 @@
 
 ## Track
 
-- Track: `ft-hf`
-- Model: `Qwen/Qwen3-4B-Instruct-2507` (pinned revision `cdbee75f17c01a7cc42f958dc650907174af0554`)
+- Track: `ft-mistral`
+- Model: `mistralai/Ministral-3-8B-Instruct-2512-BF16` (pinned revision `fb3313d27dd71163eb24636a1845883489b542f2`, Apache-2.0)
 - Category (optimization tracks): none (post-training track)
 - Best-use tracks: `firecrawl`, `white-circle`, `nebius`, `modal`, `lovable`
 - Team lead: `@olegkhomenko`
-- Branch of the public fork that holds the final code: `work`
+- Branch of the public fork that holds the final code: `work-mistral`
 
 ## What changed and why
 
-Small instruct models fail technical documentation lookup in two opposite ways: they hallucinate answers without opening pages, or they waste turns scrolling without verifying quotes. **Halo-Frugal** post-trains `Qwen/Qwen3-4B-Instruct-2507` inside White Circle Halo 1.3.0 in two stages over a local BM25/hybrid documentation environment (`search_docs`, `open_page`):
+Out of the box, `Ministral-3-8B-Instruct-2512-BF16` loops into turn-limit crashes on multi-turn technical documentation lookup (`37.3/113` on open holdout, `21.3/80` on reserved test) and never abstains when an answer is missing (`0/24` and `0/8`). **Halo-Frugal (`ft-mistral`)** post-trains `Ministral-3-8B` inside White Circle Halo 1.3.0 in two stages over a local BM25/hybrid docs environment (`search_docs`, `open_page`) with native `[TOOL_CALLS]name[ARGS]{...}` single and parallel tool parsing:
 
-1. **Evidence SFT v4 (`project/configs/sft-qwen3-4b-evidence-v4.yaml`):** Trains LoRA (`r=64, alpha=128`) on 1,594 verified multi-turn traces across 18 open-licensed documentation corpora (`okkkk3/halo-frugal-open-docs`), teaching verbatim `Evidence:` quoting for multi-hop and troubleshooting answers, concise strict replies for exact-parameter queries, distractor page-pivot recovery, and clean abstention.
-2. **Environmental GRPO v5 (`project/configs/grpo-qwen3-4b-v5.yaml`):** Trains online against vLLM on 2× H200 with live White Circle `POST /api/events` full-trajectory verification, Halo native `_tool_use_shaping()` call/overflow penalties (cutting invalid episodes to 0.75%), and strict exact-parameter reward alignment (cutting `Evidence:` leakage from 32/35 to 3/35). Merged checkpoint: `okkkk3/halo-frugal-qwen3-4b-grpo-v5`.
+1. **Evidence SFT v1 (`project/configs/sft-ministral3-8b-evidence-v1.yaml`):** Language-model-only regex LoRA (`r=64, alpha=128`, Pixtral vision tower frozen at `0.00%` trainable, `assistant_message_template: "[/INST]"`, `use_liger_kernel: false`, `max_length: 6144`) on `2,109` exact-verified multi-generator (Kimi + Mistral) traces across 18 open-licensed documentation sites (`okkkk3/halo-frugal-open-docs`) with keyword query reformulation, 2-search abstentions, verbatim `Evidence:` quoting, and 100 clean UltraChat tool-free rows (zero raw 2021 GSM8K labels). Merged `checkpoint-130` (~1.0 epoch).
+2. **Environmental GRPO v1 (`project/configs/grpo-ministral3-8b-v1.yaml`):** Online RL on 2× H200 with exact `0.000-nats` full-weight NCCL sync into vLLM (`--max-model-len 16384`), live White Circle `POST /api/events` full-trajectory verification, Halo native `_tool_use_shaping()` call/overflow/premature-abstention penalties (`0.31%` invalid frac, `0.94%` truncation, `0.000` malformed calls, `kl=0.00078`), and strict exact-parameter reward alignment. Merged `checkpoint-25`: `okkkk3/halo-frugal-ministral3-8b-grpo-v1`.
 
 ## Result
 
-- **Public 113-row Zero-Kimi Mistral Open Holdout (3 paired seeds `0, 1, 2`, 1× H100 from HF Hub, [public-holdout-3seed-reproduce.json](../project/artifacts/eval/public-holdout-3seed-reproduce.json)):**
-  - **Selection-3 Mean:** `0.016908` (Base) to **`0.386738`** (**22.87× Base**)
-  - **All-5 Mean:** `0.021091` to **`0.353065`** (**16.74× Base**)
-  - **Abstention:** `0.0%` to **`91.7%`**; **Citation Precision:** `2.25%` to **`44.38%`**; **Malformed Calls:** `2.0` to **`0.0`**
-  - **Efficiency:** Generated tokens dropped `22,363` to **`17,594`** (−21.3%), wall time dropped `528.5s` to **`369.2s`** (−30.1%), and tokens per supported answer dropped `11,182` to **`391`** (28.6× leaner). Tool calls rose `208.0` to `310.7` and turn-limit hits rose `0.0` to `11.7`.
-- **Locked 80-Question Reserved Test Split (3 paired seeds `0, 1, 2`, [locked-test-grpo-v5-results.json](../project/artifacts/eval/locked-test-grpo-v5-results.json)):**
-  - **Selection-3 Mean:** `0.060185` to **`0.543651`** (**9.03× Base**); **All-5 Mean:** `0.113704` to **`0.534597`** (4.70× Base)
-  - **Exact:** `0.0%` to `21.43%`; **Multi-Hop:** `18.06%` to `41.67%`; **Abstention:** `0.0%` to **`100.0%`** (8/8 every seed); **Citations:** `12.96%` to `55.03%`; **Troubleshooting:** `25.83%` to `49.17%`
-  - **Efficiency:** Fewer tokens (`12,918.3` to **`12,601.3`**), faster wall time (`433.3s` to **`423.6s`**), `0.0` malformed calls (vs `3.7`), `0.0` turn-limit hits, and `261` vs `1,387` tokens/supported (5.31× leaner). Tool calls rose `149.7` to `210.0`.
-- **Independent Audits:** Live White Circle full-trajectory flags dropped `14/91` to **`0/91`** (`23/91` to `0/91` local); Mistral blind semantic judge rated factual accuracy `65.0%` to **`84.4%`** and groundedness `67.2%` to **`87.2%`** (Kimi blind judge: `50.0%` to `74.4%`); tool-free format bleed was **`0/120`**.
+- **Public 113-Row Open Holdout (3 paired seeds `0, 1, 2`, 1× H100 cold-start from HF Hub, [ministral3-public-holdout-3seed-reproduce.json](../project/artifacts/eval/ministral3-public-holdout-3seed-reproduce.json)):**
+  - **Selection-3 Mean:** `0.008856` (Base) to **`0.451743`** (**51.01× Base**, identical `0.451743` on all 3 seeds)
+  - **All-5 Mean:** `0.041661` to **`0.377195`** (**9.05× Base**); **Exact:** `0.0%` to **`11.43%`**; **Multi-Hop:** `2.66%` to **`28.26%`**; **Abstention:** `0.0%` to **`95.83%`** (23/24 every seed); **Citations:** `14.95%` to **`42.32%`**; **Troubleshooting:** `3.23%` to **`10.75%`**
+  - **Efficiency & Reliability:** Turn-limit crashes dropped `37.3` to **`0.0`**, tool calls dropped `364.7` to **`283.0`** (−22.4%), tokens dropped `25,440` to **`22,157`** (−12.9%), wall time dropped `792.2s` to **`571.8s`** (−27.8% faster), and tokens/supported dropped `1,375` to **`478`** (2.87× leaner).
+- **Locked 80-Question Reserved Test Split (3 paired seeds `0, 1, 2`, [ministral3-locked-test-results.json](../project/artifacts/eval/ministral3-locked-test-results.json)):**
+  - **Selection-3 Mean:** `0.041667` to **`0.565146`** (**13.56× Base**, zero variance across all 3 seeds); **All-5 Mean:** `0.103148` to **`0.575060`** (**5.58× Base**)
+  - **Exact:** `0.0%` to **`28.57%`**; **Multi-Hop:** `12.50%` to **`40.97%`**; **Abstention:** `0.0%` to **`100.0%`** (8/8 every seed, **`0.0` false abstentions**); **Citations:** `11.57%` to **`52.99%`**; **Troubleshooting:** `27.50%` to **`65.00%`**
+  - **Efficiency & Reliability:** Tool calls dropped `265.3` to **`194.7`** (−26.6%), turn-limit crashes dropped `21.3` to **`0.0`**, malformed calls stayed **`0.0`**, wall time dropped `410.4s` to **`314.7s`** (−23.3% faster), and tokens/supported dropped `1,390` to **`296`** (4.70× leaner). Total tokens moved `14,346.0` to `14,786.7`.
+- **Validation & Independent Audits:** Frozen validation (91 Qs) rose `10.29%` to **`59.34%`** Sel3 (`14.64%` to **`59.32%`** All-5). Live White Circle flags dropped `8/91` to **`2/91`** (`4/91` to **`0/91`** local). Independent non-Mistral Kimi blind judge rated factual accuracy `63.6%` to **`81.8%`** and groundedness `61.4%` to **`82.4%`**. Tool-free format bleed was **`0/120`**.
 
 ## How to reproduce
 
@@ -35,18 +34,18 @@ Small instruct models fail technical documentation lookup in two opposite ways: 
 python project/scripts/reproduce_public_eval.py --compare-base --seed 0
 ```
 
-Runs inside the unmodified public Halo 1.3.0 Docker image on **1× H100** in **15 minutes** (single-model `finetune.eval_command` takes **6.2 minutes**), downloads public models and open-licensed holdout data with zero tokens and zero installs, and writes reports to `/tmp/halo-frugal-public-eval/`.
+Runs inside the unmodified public Halo 1.3.0 Docker image on **1× H100** (~20–25 min on H100 SXM; single-model `finetune.eval_command` takes ~10–13 min), downloads public models and open-licensed holdout data with zero tokens and zero installs, and writes reports to `/tmp/halo-frugal-public-eval/`.
 
 ## What it builds on
 
-Nothing from other competition participants (`builds_on: []`). Built on White Circle Halo 1.3.0, `Qwen/Qwen3-4B-Instruct-2507` (Apache-2.0), and 22 open-licensed documentation roots.
+Nothing from other competition participants (`builds_on: []`). Built on White Circle Halo 1.3.0, `mistralai/Ministral-3-8B-Instruct-2512-BF16` (Apache-2.0), and 22 open-licensed documentation roots.
 
 ## Limits
 
-- Tool-free `openai/gsm8k` test accuracy moved from `94.0%` to `86.0%` (−8 pts conciseness trade-off) with `0/120` format bleed.
-- On the harder Mistral holdout, GRPO v5 reached `91.7%` abstention recall with `14/89` false abstentions and `11.7` mean turn-limit hits (vs `0/80` on reserved test).
-- Strict exact-parameter string equality scores valid paraphrases as 0; blind semantic judges measure `74.4%–84.4%` factual accuracy.
-- Tuned specifically for `Qwen/Qwen3-4B-Instruct-2507` on H100/H200 GPUs.
+- Tool-free `openai/gsm8k` test accuracy moved from `84.0%` to `75.0%` (−9 pts conciseness trade-off as direct chat replies shortened from `935` to `294` chars) with `0/120` format bleed.
+- Live White Circle validation flags dropped from `8/91` to `2/91` (`0/91` local flags).
+- Strict exact-parameter string equality scores valid paraphrases as 0; independent Kimi blind judge rates factual accuracy at `81.8%` (`82.4%` grounded).
+- Language-model-only regex LoRA froze the Pixtral vision tower (`0.00%` trainable); image/multimodal tool tasks were not evaluated.
 
 ## Acknowledgment
 
