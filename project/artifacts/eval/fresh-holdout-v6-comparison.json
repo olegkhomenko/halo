@@ -1,0 +1,40 @@
+{
+  "results": [
+    {
+      "model": "grpo_v6_step50_merged",
+      "seed": 0,
+      "sel3_mean": 0.426518,
+      "all5_mean": 0.379555,
+      "exact_parameter": 0.08571428571428572,
+      "multi_hop": 0.3188405797101449,
+      "abstention_accuracy": 0.875,
+      "citation_precision": 0.4569288389513108,
+      "troubleshooting": 0.16129032258064516,
+      "total_tokens": 19759,
+      "tool_calls": 298,
+      "offset_scrolls": 22,
+      "turn_limit_hits": 2,
+      "false_abstentions": 5,
+      "supported_answers": 49,
+      "tokens_per_supported": 403.2
+    },
+    {
+      "model": "sft_v5_step300_merged",
+      "seed": 0,
+      "sel3_mean": 0.439803,
+      "all5_mean": 0.409128,
+      "exact_parameter": 0.08571428571428572,
+      "multi_hop": 0.2753623188405797,
+      "abstention_accuracy": 0.9583333333333334,
+      "citation_precision": 0.4681647940074906,
+      "troubleshooting": 0.25806451612903225,
+      "total_tokens": 20610,
+      "tool_calls": 334,
+      "offset_scrolls": 42,
+      "turn_limit_hits": 5,
+      "false_abstentions": 7,
+      "supported_answers": 51,
+      "tokens_per_supported": 404.1
+    }
+  ]
+}

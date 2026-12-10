@@ -49,6 +49,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fresh-dir", type=Path, default=ROOT / "project/artifacts/fresh_holdout")
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--candidate", action="append", default=[], help="optional label=rel_path under /mnt/halo")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -75,11 +76,17 @@ def main() -> int:
         include_source=False,
     )(eval_one_remote)
 
-    specs = [
-        ("base", str(BASE_LOCAL), ""),
-        ("sft_v4_step200", str(CACHE / "halo-frugal/evidence-sft/train-tier2-v4/checkpoint-200"), str(BASE_LOCAL)),
-        ("grpo_v5_step75_merged", str(CACHE / "halo-frugal/merged/grpo-v5-step75-merged"), ""),
-    ]
+    if args.candidate:
+        specs = []
+        for item in args.candidate:
+            label, rel = item.split("=", 1)
+            specs.append((label.strip(), str(CACHE / rel.strip()), ""))
+    else:
+        specs = [
+            ("base", str(BASE_LOCAL), ""),
+            ("sft_v4_step200", str(CACHE / "halo-frugal/evidence-sft/train-tier2-v4/checkpoint-200"), str(BASE_LOCAL)),
+            ("grpo_v5_step75_merged", str(CACHE / "halo-frugal/merged/grpo-v5-step75-merged"), ""),
+        ]
     with app.run(), ThreadPoolExecutor(max_workers=len(specs)) as pool:
         jobs = [pool.submit(fn.remote, label, path, base_ov, args.seed) for label, path, base_ov in specs]
         results = [json.loads(gzip.decompress(j.result())) for j in jobs]
