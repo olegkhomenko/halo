@@ -32,7 +32,7 @@ def verify_tokenization(rows: list[dict], recipe: dict, tokenizer) -> int:
     marker = recipe["assistant_message_template"]
     for row in rows:
         messages = row[recipe["conversation_field"]]
-        text = tokenizer.apply_chat_template(messages, tools=row[recipe["tools_field"]], tokenize=False)
+        text = tokenizer.apply_chat_template(messages, tools=row[recipe["tools_field"]] or None, tokenize=False)
         length = len(tokenizer(text, add_special_tokens=False).input_ids)
         if length > recipe["max_length"] or text.count(marker) != sum(msg["role"] == "assistant" for msg in messages):
             raise ValueError(f"conversation {row['id']} exceeds the sequence limit or lacks assistant mask markers")

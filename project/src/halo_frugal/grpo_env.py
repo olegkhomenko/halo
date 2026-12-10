@@ -242,7 +242,13 @@ def ensure_halo_environment() -> type:
     )
     from halo.inference.response import ENGINE_CUT_FINISH_REASONS  # noqa: PLC0415
 
-    from halo_frugal.rewards import OUTPUT_TOKEN_BUDGET, TOOL_CALL_BUDGET, WhiteCircleError, score_episode  # noqa: PLC0415
+    from halo_frugal.rewards import (  # noqa: PLC0415
+        OUTPUT_TOKEN_BUDGET,
+        REFUSAL,
+        TOOL_CALL_BUDGET,
+        WhiteCircleError,
+        score_episode,
+    )
 
     def _parse_k(value: object) -> int:
         if isinstance(value, bool) or not isinstance(value, int):
@@ -294,6 +300,7 @@ def ensure_halo_environment() -> type:
             token_budget: int = OUTPUT_TOKEN_BUDGET,
             extra_call_penalty: float = 0.0,
             exact_facts: bool = False,
+            premature_abstention_penalty: float = 0.0,
             **kwargs: Any,
         ) -> None:
             self.index_dir = Path(index_dir)
@@ -308,6 +315,7 @@ def ensure_halo_environment() -> type:
             self.token_budget = int(token_budget)
             self.extra_call_penalty = float(extra_call_penalty)
             self.exact_facts = bool(exact_facts)
+            self.premature_abstention_penalty = float(premature_abstention_penalty)
             self._pages = pages_by_url(self.index_dir)
             registry = NativeToolRegistry()
             registry.register(
@@ -349,6 +357,7 @@ def ensure_halo_environment() -> type:
                     **initial_tool_counters(self.tool_budgets),
                     "question": _question_from_prompt(prompt, context),
                     "opened_urls": [],
+                    "search_queries": [],
                     "observations": [],
                     "malformed_calls": 0,
                     "total_tokens": 0,
@@ -358,6 +367,10 @@ def ensure_halo_environment() -> type:
         def _search_docs(self, query: str, k: int = 5) -> str:
             if not isinstance(query, str) or not query.strip():
                 raise ToolArgumentError("search_docs: missing a required argument: 'query'")
+            trajectory = type(self).active_trajectory()
+            if trajectory is not None:
+                norm_q = " ".join(query.strip().lower().split())
+                trajectory.info.setdefault("search_queries", []).append(norm_q)
             text, _opened, _passage = observation_for(
                 self.index_dir,
                 ToolCall(name="search_docs", arguments={"query": query, "k": _parse_k(k)}, parsed=True, raw=""),
@@ -412,6 +425,13 @@ def ensure_halo_environment() -> type:
             if self.extra_call_penalty > 0.0:
                 calls = int(trajectory.info.get(TOTAL_TOOL_CALLS_KEY) or 0)
                 shaping -= self.extra_call_penalty * max(0, calls - TOOL_CALL_BUDGET)
+            if self.premature_abstention_penalty > 0.0:
+                ctx = trajectory.info.get(CONTEXT_KEY) or {}
+                answer = trajectory.info.get("final_response") or "" if trajectory.info.get(COMPLETED_KEY) else ""
+                if ctx.get("is_answerable") and REFUSAL in answer.lower():
+                    distinct_searches = len(set(trajectory.info.get("search_queries") or []))
+                    if distinct_searches < 2:
+                        shaping -= self.premature_abstention_penalty
             return shaping
 
         def _grade_episode(self, trajectory, context: dict[str, Any] | None = None) -> EpisodeGrade:

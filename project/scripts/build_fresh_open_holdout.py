@@ -167,10 +167,19 @@ def _mistral_client(model_id: str) -> ChatCompletionsClient:
 
 
 def _normalize_mistral_content(content: str, offered: dict[str, str]) -> str:
-    """Resolve plain-string gold_quotes from Mistral into {url, quote} dicts verified in offered pages."""
+    """Resolve Mistral JSON fences, string quotes, and missing/duplicate gold_urls."""
+    import re  # noqa: PLC0415
+
     raw = content.strip()
-    if raw.startswith("```"):
-        raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+    m = re.search(r"```(?:json)?\s*([\[{].*?[\]}])\s*```", raw, flags=re.S)
+    if m:
+        raw = m.group(1).strip()
+    else:
+        first_obj = raw.find("{")
+        first_arr = raw.find("[")
+        starts = [i for i in (first_obj, first_arr) if i >= 0]
+        if starts:
+            raw = raw[min(starts) :].strip()
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError:
@@ -178,24 +187,38 @@ def _normalize_mistral_content(content: str, offered: dict[str, str]) -> str:
     records = parsed.get("records") if isinstance(parsed, dict) else parsed
     if not isinstance(records, list):
         return content
-    changed = False
+    changed = raw != content.strip()
     for rec in records:
         if not isinstance(rec, dict):
             continue
         quotes = rec.get("gold_quotes")
-        if isinstance(quotes, list) and any(isinstance(q, str) for q in quotes):
+        if isinstance(quotes, list) and quotes:
             fixed_quotes = []
             for q in quotes:
                 if isinstance(q, dict):
+                    if not q.get("url") and isinstance(q.get("quote"), str):
+                        matched_url = next((u for u, md in offered.items() if q["quote"] in md), None)
+                        if matched_url is not None:
+                            q = {**q, "url": matched_url}
+                            changed = True
                     fixed_quotes.append(q)
                 elif isinstance(q, str):
                     matched_url = next((u for u, md in offered.items() if q in md), None)
                     if matched_url is not None:
                         fixed_quotes.append({"url": matched_url, "quote": q})
+                    changed = True
             rec["gold_quotes"] = fixed_quotes
-            if not rec.get("gold_urls"):
-                rec["gold_urls"] = list(dict.fromkeys(item["url"] for item in fixed_quotes if isinstance(item, dict) and item.get("url")))
-            changed = True
+            derived_urls = list(
+                dict.fromkeys(item["url"] for item in fixed_quotes if isinstance(item, dict) and item.get("url"))
+            )
+            if derived_urls and (not rec.get("gold_urls") or len(rec.get("gold_urls", [])) != len(set(rec.get("gold_urls", [])))):
+                rec["gold_urls"] = derived_urls
+                changed = True
+        elif isinstance(rec.get("gold_urls"), list):
+            dedup = list(dict.fromkeys(u for u in rec["gold_urls"] if isinstance(u, str) and u.strip()))
+            if dedup != rec["gold_urls"]:
+                rec["gold_urls"] = dedup
+                changed = True
     return json.dumps(parsed, ensure_ascii=False) if changed else raw
 
 

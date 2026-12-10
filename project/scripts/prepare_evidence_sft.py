@@ -25,15 +25,93 @@ class UnreachableEvidence(ValueError):
     """The demonstration would require evidence outside the available tool responses."""
 
 
-def _search_clauses(question: str) -> list[str]:
+_STOPWORDS = frozenset(
+    {
+        "what", "which", "when", "where", "how", "does", "do", "is", "are", "was", "were",
+        "the", "a", "an", "in", "on", "of", "to", "for", "with", "by", "from", "at", "as",
+        "that", "this", "these", "those", "be", "can", "will", "should", "must", "and", "or",
+        "not", "if", "it", "its", "you", "your", "their", "they", "use", "using", "used",
+        "set", "get", "make", "need", "needs", "causes", "cause", "happen", "happens",
+        "between", "into", "about", "after", "before", "during", "without", "within", "than",
+    }
+)
+
+
+def _extract_keyword_queries(question: str, site: str | None) -> list[str]:
+    """Derive concise technical keyword queries purely from `question` and `site`."""
+    candidates: list[str] = []
+    # 1. Backticked and quoted technical terms
+    specials = re.findall(r"`([^`]+)`|\"([^\"]+)\"", question)
+    tech_terms = [a or b for a, b in specials if (a or b).strip()]
+    # 2. CLI flags, dotted identifiers, snake_case, CamelCase, kebab-case
+    for tok in re.findall(r"--[a-zA-Z0-9_-]+|[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z0-9_.-]+|[a-z]+_[a-z0-9_]+|[A-Z][a-z]+[A-Z][A-Za-z0-9]*|[a-z]{2,}-[a-z0-9-]{2,}", question):
+        if tok not in tech_terms:
+            tech_terms.append(tok)
+    site_prefix = f"{site.replace('-', ' ')} " if site else ""
+    if tech_terms:
+        joined = " ".join(tech_terms[:4])
+        candidates.append(joined)
+        if site_prefix:
+            candidates.append(f"{site_prefix}{joined}")
+        for term in tech_terms[:4]:
+            if len(term) >= 3:
+                candidates.append(f"{site_prefix}{term}".strip())
+                candidates.append(term)
+    # 3. Broader clause splits (or / when / after / before / while / if / vs)
+    for part in re.split(r"\bor\b|\bwhen\b|\bafter\b|\bbefore\b|\bwhile\b|\bif\b|\bvs\.?\b", question, flags=re.IGNORECASE):
+        cleaned = part.strip(" ?!.,;:")
+        if len(cleaned.split()) >= 3 and cleaned != question.strip(" ?!.,;:"):
+            candidates.append(cleaned)
+            if site_prefix and site.lower() not in cleaned.lower():
+                candidates.append(f"{site_prefix}{cleaned}")
+    # 4. Content keywords (non-stopword tokens) & sliding 4-word windows
+    words = [w for w in re.findall(r"[A-Za-z0-9_.:/-]+", question) if len(w) >= 3 and w.lower() not in _STOPWORDS]
+    if len(words) >= 2:
+        candidates.append(f"{site_prefix}{' '.join(words[:6])}".strip())
+        candidates.append(" ".join(words[:5]))
+        if len(words) > 5:
+            candidates.append(f"{site_prefix}{' '.join(words[-5:])}".strip())
+            candidates.append(" ".join(words[-5:]))
+        for i in range(0, max(0, len(words) - 3), 2):
+            win = " ".join(words[i : i + 4])
+            candidates.append(f"{site_prefix}{win}".strip())
+    # Deduplicate preserving order
+    seen: set[str] = set()
+    out: list[str] = []
+    q_norm = question.strip(" ?!.,;:").lower()
+    for c in candidates:
+        c = re.sub(r"\s+", " ", c).strip()
+        if not c or c.lower() == q_norm or c.lower() in seen:
+            continue
+        seen.add(c.lower())
+        out.append(c)
+    return out
+
+
+def _search_clauses(question: str, *, site: str | None = None, keyword_reformulation: bool = False) -> list[str]:
     """Derive focused sub-queries from a compound question without peeking at gold URLs."""
     parts = [part.strip(" ?!.,;:") for part in re.split(r"\band\b|\bversus\b|[,;?]", question)]
-    return [part for part in parts if len(part.split()) >= 3 and part != question.strip(" ?!.,;:")]
+    clauses = [part for part in parts if len(part.split()) >= 3 and part != question.strip(" ?!.,;:")]
+    if not keyword_reformulation:
+        return clauses
+    seen = {c.lower() for c in clauses}
+    for extra in _extract_keyword_queries(question, site):
+        if extra.lower() not in seen:
+            seen.add(extra.lower())
+            clauses.append(extra)
+    return clauses
 
 
-def _choose_followup_query(index: Path, question: str, missing_urls: set[str]) -> str | None:
+def _choose_followup_query(
+    index: Path,
+    question: str,
+    missing_urls: set[str],
+    *,
+    site: str | None = None,
+    keyword_reformulation: bool = False,
+) -> str | None:
     """Return the first question clause whose top search hits cover all missing URLs."""
-    for clause in _search_clauses(question):
+    for clause in _search_clauses(question, site=site, keyword_reformulation=keyword_reformulation):
         found = {hit["url"] for hit in search_docs(index, clause, k=MAX_SEARCH_HITS)}
         if missing_urls <= found:
             return clause
@@ -97,6 +175,7 @@ def build_trace(
     *,
     verbatim_evidence: bool = False,
     pivot_recovery: bool = False,
+    keyword_reformulation: bool = False,
 ) -> Record:
     """Return a demonstration whose explicit citations were shown by the tools."""
     if record["split"] != "train":
@@ -159,8 +238,31 @@ def build_trace(
                 raise ValueError(f"invalid abstention question {record['id']}")
             if turn == 2:
                 hits = json.loads(messages[-1]["content"])
+                site_hit = next((h["url"] for h in hits if _site_matches_url(record.get("site"), h["url"])), None)
+                if keyword_reformulation:
+                    alt_queries = _extract_keyword_queries(question, record.get("site"))
+                    want_second_search = site_hit is None or (int(str(record["id"])[:2], 16) % 5 < 2)
+                    if want_second_search and alt_queries:
+                        calls: list[ToolCall] = [
+                            ToolCall("search_docs", {"query": alt_queries[0], "k": MAX_SEARCH_HITS}, True, "")
+                        ]
+                        if site_hit is not None:
+                            calls.append(ToolCall("open_page", {"url": site_hit}, True, ""))
+                            opened_urls.add(site_hit)
+                        return ModelTurn("", calls)
                 if hits and _site_matches_url(record.get("site"), hits[0]["url"]):
+                    opened_urls.add(hits[0]["url"])
                     return ModelTurn("", [ToolCall("open_page", {"url": hits[0]["url"]}, True, "")])
+            if turn == 3 and keyword_reformulation and not opened_urls:
+                try:
+                    hits = json.loads(messages[-1]["content"])
+                except json.JSONDecodeError:
+                    hits = []
+                if isinstance(hits, list):
+                    site_hit = next((h["url"] for h in hits if _site_matches_url(record.get("site"), h["url"])), None)
+                    if site_hit is not None:
+                        opened_urls.add(site_hit)
+                        return ModelTurn("", [ToolCall("open_page", {"url": site_hit}, True, "")])
             return ModelTurn(answer)
         if turn == 2:
             if not urls:
@@ -190,7 +292,13 @@ def build_trace(
                     calls.append(ToolCall("open_page", {"url": url}, True, ""))
                     opened_urls.add(url)
             if missing:
-                followup = _choose_followup_query(index, question, set(missing))
+                followup = _choose_followup_query(
+                    index,
+                    question,
+                    set(missing),
+                    site=record.get("site"),
+                    keyword_reformulation=keyword_reformulation,
+                )
                 if followup is None:
                     raise UnreachableEvidence("source_not_in_search")
                 pending_missing_urls = missing

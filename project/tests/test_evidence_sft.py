@@ -158,3 +158,59 @@ class EvidenceSftTests(unittest.TestCase):
         # exact_parameter stays concise without Evidence block
         exact_trace = prepare_evidence_sft.build_trace(self.record, self.index, verbatim_evidence=True)
         self.assertNotIn("Evidence:", exact_trace["messages"][-1]["content"])
+
+    def test_keyword_reformulation_extracts_technical_terms_and_verifies_abstention(self) -> None:
+        queries = prepare_evidence_sft._extract_keyword_queries(
+            'How does `stopWhen` work with `--max-steps` in Convex?',
+            site="convex",
+        )
+        self.assertTrue(any("stopWhen" in q and "--max-steps" in q for q in queries))
+        row = {
+            **self.record,
+            "id": "00abcdef1234",
+            "question_type": "abstention",
+            "question": 'What is the "minimum supported Windows version" for `qcloud`?',
+            "is_answerable": False,
+            "gold_quotes": [],
+            "gold_urls": [],
+            "required_facts": [],
+        }
+        trace = prepare_evidence_sft.build_trace(row, self.index, keyword_reformulation=True)
+        assistant_turns = [m["content"] for m in trace["messages"] if m["role"] == "assistant"]
+        search_calls = sum(turn.count('"tool": "search_docs"') for turn in assistant_turns)
+        self.assertGreaterEqual(search_calls, 2)
+        self.assertIn("does not contain", assistant_turns[-1].lower())
+
+    def test_verify_tokenization_accepts_empty_tools_for_general_replay(self) -> None:
+        class FakeTokenizer:
+            def __init__(self) -> None:
+                self.seen_tools: list[object] = []
+
+            def apply_chat_template(self, messages, tools=None, tokenize=False):
+                self.seen_tools.append(tools)
+                return "".join(f"<|im_start|>{m['role']}\n{m['content']}" for m in messages)
+
+            def __call__(self, text, add_special_tokens=False):
+                return type("Enc", (), {"input_ids": text.split()})()
+
+        tok = FakeTokenizer()
+        recipe = {
+            "conversation_field": "messages",
+            "tools_field": "tools",
+            "assistant_message_template": "<|im_start|>assistant\n",
+            "max_length": 64,
+        }
+        rows = [
+            {
+                "id": "replay-1",
+                "messages": [
+                    {"role": "system", "content": "You are a helpful assistant."},
+                    {"role": "user", "content": "2 + 2?"},
+                    {"role": "assistant", "content": "4"},
+                ],
+                "tools": [],
+            }
+        ]
+        longest = run_modal_evidence_sft.verify_tokenization(rows, recipe, tok)
+        self.assertGreater(longest, 0)
+        self.assertEqual(tok.seen_tools, [None])

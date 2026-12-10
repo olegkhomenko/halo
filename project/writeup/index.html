@@ -886,7 +886,7 @@
         <div class="flow-step">
           <div class="flow-num">
             <span class="ico-pair"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-hf" /></svg><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-whitecircle" /></svg> Step 3 &middot; GRPO</span>
-            <button type="button" class="tip-btn" aria-label="GRPO details" data-tip="HF Jobs 2x H200 (vLLM rollout + Halo trainer in NCCL group), 100 steps, group_size=8, token_budget=900, exact_facts=true, kl=0.00331. 97/100 non-zero grad steps, 0.75% invalid rate. Champion: step 75 merged.">i</button>
+            <button type="button" class="tip-btn" aria-label="GRPO details" data-tip="HF Jobs 2x H200 (vLLM rollout + Halo trainer in NCCL group), 100 steps, group_size=8, token_budget=130, exact_facts=true, kl=0.00331. 97/100 non-zero grad steps, 0.75% invalid rate. Champion: step 75 merged.">i</button>
           </div>
           <strong>Online RL + White Circle</strong>
           <span>Rewards factual accuracy, strict conciseness, fewer tool calls, and verified grounding.</span>
@@ -1627,7 +1627,7 @@ python3.12 project/scripts/scale_train_data.py build \
           <ul class="clean">
             <li>
               <strong>GSM8K math (&minus;8 pts):</strong> Dropped from 94% to 86% as answers got 40% shorter, with 0/120 format bleed.
-              <button type="button" class="tip-btn" aria-label="GSM8K detail" data-tip="GRPO token_budget=900 rewards crisp answers. Direct chat answers dropped from 655 to 394 chars on average; zero <tool_call>, Sources:, or refusal artifacts appeared in 120 non-tool prompts.">i</button>
+              <button type="button" class="tip-btn" aria-label="GSM8K detail" data-tip="GRPO token_budget=130 rewards crisp answers. Direct chat answers dropped from 655 to 394 chars on average; zero <tool_call>, Sources:, or refusal artifacts appeared in 120 non-tool prompts.">i</button>
             </li>
             <li>
               <strong>Strict wording on exact answers:</strong> Factually right paraphrases score 0 on exact string equality; blind semantic judges put real accuracy at <strong>74&ndash;84%</strong>.

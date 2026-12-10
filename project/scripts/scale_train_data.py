@@ -325,6 +325,10 @@ def cmd_build(
     *,
     verbatim_evidence: bool = False,
     pivot_recovery: bool = False,
+    keyword_reformulation: bool = False,
+    extra_rows_paths: list[Path] | None = None,
+    replay_jsonl: Path | None = None,
+    rows_output_name: str = "train_scaled.jsonl",
     output_name: str = "evidence_sft_v3.jsonl",
 ) -> int:
     """Deduplicate against val/test/gate, build scaled BM25+hybrid index, and replay evidence SFT traces."""
@@ -342,6 +346,9 @@ def cmd_build(
     gate_path = ROOT / "project/artifacts/model_gate/sample.jsonl"
     if gate_path.is_file():
         protected_rows.extend(read_jsonl(gate_path))
+    fresh_holdout_path = ROOT / "project/artifacts/fresh_holdout/val.jsonl"
+    if fresh_holdout_path.is_file():
+        protected_rows.extend(read_jsonl(fresh_holdout_path))
     if not protected_rows:
         raise RuntimeError(f"no held-out splits found under {release_dir}; refusing unguarded build")
     protected = QuestionSet(protected_rows)
@@ -383,8 +390,17 @@ def cmd_build(
                 seen.add(row)
                 kept_rows.append(row)
 
+    for extra_path in extra_rows_paths or []:
+        if extra_path.is_file():
+            for row in read_jsonl(extra_path):
+                if protected.overlap(row) or seen.overlap(row):
+                    overlaps += 1
+                    continue
+                seen.add(row)
+                kept_rows.append(row)
+
     ARTIFACTS_SCALED.mkdir(parents=True, exist_ok=True)
-    rows_path = ARTIFACTS_SCALED / "train_scaled.jsonl"
+    rows_path = ARTIFACTS_SCALED / rows_output_name
     write_jsonl(rows_path, kept_rows)
     index_dir = ARTIFACTS_SCALED / "index/train"
     build_index(all_docs, index_dir)
@@ -401,6 +417,7 @@ def cmd_build(
                     index_dir,
                     verbatim_evidence=verbatim_evidence,
                     pivot_recovery=pivot_recovery,
+                    keyword_reformulation=keyword_reformulation,
                 )
             )
         except (UnreachableEvidence, ValueError) as exc:
@@ -410,16 +427,27 @@ def cmd_build(
         if i % 200 == 0:
             print(f"[build] Replayed {i}/{len(kept_rows)} -> {len(traces)} traces", flush=True)
 
+    replay_count = 0
+    if replay_jsonl is not None and replay_jsonl.is_file():
+        replay_rows = read_jsonl(replay_jsonl)
+        traces.extend(replay_rows)
+        replay_count = len(replay_rows)
+        print(f"[build] Appended {replay_count} general-reasoning replay rows from {replay_jsonl}", flush=True)
+
     traces_path = ARTIFACTS_SCALED / output_name
     payload = "".join(json.dumps(trace, ensure_ascii=False) + "\n" for trace in traces).encode("utf-8")
     traces_path.write_bytes(payload)
     summary = {
         "output": output_name,
+        "rows_output": rows_output_name,
         "verbatim_evidence": verbatim_evidence,
         "pivot_recovery": pivot_recovery,
+        "keyword_reformulation": keyword_reformulation,
         "rows_total": len(kept_rows),
         "overlaps_dropped": overlaps,
         "indexed_pages": len(all_docs),
+        "doc_conversations": len(traces) - replay_count,
+        "replay_conversations": replay_count,
         "conversations": len(traces),
         "included": dict(included),
         "excluded": dict(excluded),
@@ -451,6 +479,10 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--include-frozen-train", action="store_true")
     p_build.add_argument("--verbatim-evidence", action="store_true")
     p_build.add_argument("--pivot-recovery", action="store_true")
+    p_build.add_argument("--keyword-reformulation", action="store_true")
+    p_build.add_argument("--extra-rows", type=Path, action="append", default=[])
+    p_build.add_argument("--replay-jsonl", type=Path, default=None)
+    p_build.add_argument("--rows-output-name", default="train_scaled.jsonl")
     p_build.add_argument("--output-name", default="evidence_sft_v3.jsonl")
 
     args = parser.parse_args(argv)
@@ -467,6 +499,10 @@ def main(argv: list[str] | None = None) -> int:
         args.include_frozen_train,
         verbatim_evidence=args.verbatim_evidence,
         pivot_recovery=args.pivot_recovery,
+        keyword_reformulation=args.keyword_reformulation,
+        extra_rows_paths=args.extra_rows,
+        replay_jsonl=args.replay_jsonl,
+        rows_output_name=args.rows_output_name,
         output_name=args.output_name,
     )
 

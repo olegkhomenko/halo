@@ -433,3 +433,16 @@ Key highlights:
 - Created self-contained dual-mode HTML public writeup and 9-slide presentation deck at `project/writeup/index.html` (65 KB, zero external JS/CSS dependencies) ready for direct browser review and Lovable publishing.
 - Includes Report / Slides toggle with keyboard navigation, inline SVG validation progression chart, full ablation ladder, locked 3-seed `test.jsonl` table, 113-row zero-Kimi Mistral open-licensed holdout results, live White Circle safety + dual blind semantic judge + GSM8K non-regression audits, interactive 4-tab verbatim Base vs `grpo-v5-step75-merged` test trajectory explorer, required `Platforms used` partner breakdown, open-source license inventory, and measured trade-offs.
 - Next: user reviews writeup and deploys to Lovable; then proceed to Step 5.1 (public HF model & open-licensed dataset repos) and Step 5.2 (verified zero-token `run.command` + updating writeup links).
+
+## 2026-12-10 (Session 17 — Dataset Distribution Audit, SFT v5 Build & GRPO v6 Upgrades)
+
+- **Pre-training Dataset Audit (`train_scaled.jsonl` -> `evidence_sft_v4.jsonl`):**
+  - Hygiene confirmed clean: 0 exact duplicates across 1,922 rows, 0 overlaps with val/test/gate/fresh_holdout, 0 empty `required_facts`, 0 `Evidence:` leakage into `exact_parameter`.
+  - Uncovered 4 fixable distribution issues: (1) `43.6%` of `multi_hop` rows dropped (`544 -> 307`: `187` failed naive `_search_clauses` + `50` cut by `max_length=4096`); (2) `100%` of abstention traces (`309/309`) ran only 1 `search_docs` call (`70` opened 0 pages), explaining `14/89` hasty OOD false abstentions; (3) zero tool-free general reasoning replay (`0/1,594`), explaining the GSM8K `94% -> 86%` conciseness trade-off; (4) `django` limited to 28 rows (1 crawled page).
+- **Multi-Generator Training & SFT v5 Data Build (`evidence_sft_v5.jsonl`, `2,367` verified shuffled traces):**
+  - Generated **216 verified new open-licensed training rows** using `mistral-large-2512` across the 18 existing Tier-2 sites (`133` troubleshooting, `74` exact-parameter, `9` multi-hop; zero overlap with Kimi/val/test/holdout), bringing `train_scaled_v5.jsonl` to **2,138 rows**.
+  - Added opt-in `--keyword-reformulation` in `prepare_evidence_sft.py` (extracts CLI flags, backticked/quoted terms, identifiers, and keyword windows without peeking at gold URLs, plus 2-search verification on abstentions): `source_not_in_search` drops fell `277 -> 118`, `multi_hop` jumped `307 -> 458` (+49%), `troubleshooting` jumped `378 -> 559` (+48%), multi-search traces jumped `8.5% -> 25.8%` (`522` traces), and 2-search abstentions jumped `0 -> 139`.
+  - Added **350 public tool-free general reasoning replay rows** (`250` `openai/gsm8k` train split + `100` `HuggingFaceH4/ultrachat_200k` `train_sft`, `tools: []`, zero test overlap).
+  - Raised `sft-qwen3-4b-evidence-v5.yaml` `max_length` to `6144` (retaining long 2-page multi-hop traces; 450 steps ~= 3 epochs).
+  - Added opt-in `premature_abstention_penalty: 0.20` inside Halo native `_tool_use_shaping()` in `grpo_env.py` + `grpo-qwen3-4b-v6.yaml` (penalizes abstaining on answerable queries after `<2` distinct searches while keeping `EpisodeGrade.objective` strictly in `[0, 1]`).
+  - Added 2 unit tests (`112/112` passing) and launched **Evidence SFT v5** on Modal H100 (`evidence-sft-v5`).
