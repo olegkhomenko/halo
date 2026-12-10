@@ -52,7 +52,13 @@ def run_training(destination: Path, config_text: str) -> Path:
     return saved_config
 
 
-def train(run_id: str, input_digest: str, volume) -> dict:
+def train(
+    run_id: str,
+    input_digest: str,
+    volume,
+    base_model_id: str = BASE_MODEL["id"],
+    base_revision: str = BASE_MODEL["revision"],
+) -> dict:
     """Verify the staged inputs and return the checkpoint identity after committing the volume."""
     import torch  # noqa: PLC0415
     import yaml  # noqa: PLC0415
@@ -70,7 +76,7 @@ def train(run_id: str, input_digest: str, volume) -> dict:
     max_steps = int(recipe["max_steps"])
     if max_steps < 1 or recipe["save_strategy"] != "steps" or max_steps % int(recipe["save_steps"]):
         raise ValueError(f"the training recipe must save checkpoint-{max_steps}")
-    recipe.update(model_name_or_path=BASE_MODEL["id"], model_revision=BASE_MODEL["revision"],
+    recipe.update(model_name_or_path=base_model_id, model_revision=base_revision,
                   dataset=str(TRAIN_ROWS), output_dir=str(destination), seed=42, report_to="none", push_to_hub=False)
     gpu = torch.cuda.get_device_name()
     free_gpu, total_gpu = torch.cuda.mem_get_info()
@@ -79,10 +85,10 @@ def train(run_id: str, input_digest: str, volume) -> dict:
     print(f"{gpu}, {free_gpu / gib:.1f}/{total_gpu / gib:.1f} GiB GPU memory free, "
           f"{disk.free / gib:.1f} GiB free on the checkpoint volume.", flush=True)
     if "H100" not in gpu or free_gpu < 32 * gib:
-        raise RuntimeError(f"expected an H100 with 32 GiB free for the 4B LoRA recipe, got {gpu} with {free_gpu / gib:.1f} GiB")
+        raise RuntimeError(f"expected an H100 with 32 GiB free for the LoRA recipe, got {gpu} with {free_gpu / gib:.1f} GiB")
     if disk.free < 2 * gib:
         raise RuntimeError(f"checkpoint volume has {disk.free / gib:.2f} GiB free, need 2 GiB for saves")
-    tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL["id"], revision=BASE_MODEL["revision"], local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(base_model_id, revision=base_revision, local_files_only=True)
     max_tokens = verify_tokenization(rows, recipe, tokenizer)
     print(f"Verified {len(rows)} tokenized conversations. Longest sequence has {max_tokens} tokens.", flush=True)
 
@@ -99,14 +105,15 @@ def train(run_id: str, input_digest: str, volume) -> dict:
     for saved in checkpoints:
         cfg_path = saved / "adapter_config.json"
         adapter_cfg = json.loads(cfg_path.read_bytes())
-        if adapter_cfg["base_model_name_or_path"] != BASE_MODEL["id"]:
+        if adapter_cfg["base_model_name_or_path"] != base_model_id:
             raise ValueError(f"saved adapter {saved.name} names a different base model")
         digests = {}
         for file in (cfg_path, saved / "adapter_model.safetensors"):
             with file.open("rb") as handle:
                 digests[file.name] = hashlib.file_digest(handle, "sha256").hexdigest()
         checkpoint_digests[saved.name] = digests
-    receipt = {"checkpoint": str(checkpoint), "base_model": BASE_MODEL, "training_sha256": input_digest,
+    base_meta = {"id": base_model_id, "revision": base_revision}
+    receipt = {"checkpoint": str(checkpoint), "base_model": base_meta, "training_sha256": input_digest,
                "training_seed": recipe["seed"], "conversations": len(rows), "max_tokens": max_tokens,
                "recipe_sha256": hashlib.sha256(config.read_bytes()).hexdigest(),
                "gpu": gpu, "adapter_sha256": checkpoint_digests[final_name],
@@ -122,6 +129,8 @@ def main() -> int:
     parser.add_argument("--recipe", type=Path, default=RECIPE, help="Halo SFT YAML recipe")
     parser.add_argument("--run-id", required=True, help="new identifier for the saved checkpoint directory")
     parser.add_argument("--receipt", type=Path, required=True)
+    parser.add_argument("--base-model-id", default=BASE_MODEL["id"], help="HuggingFace base model ID")
+    parser.add_argument("--base-revision", default=BASE_MODEL["revision"], help="Pinned base revision SHA")
     parser.add_argument("--dry-run", action="store_true", help="print the staged files and exit offline")
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9-]{1,48}", args.run_id) or not args.run_id.strip("-"):
@@ -146,7 +155,7 @@ def main() -> int:
     run = app.function(image=image, gpu="H100", volumes={str(CACHE): volume}, timeout=3600,
                        block_network=True, serialized=True, include_source=False)(train)
     with app.run():
-        receipt = run.remote(args.run_id, digest, volume)
+        receipt = run.remote(args.run_id, digest, volume, args.base_model_id, args.base_revision)
     args.receipt.parent.mkdir(parents=True, exist_ok=True)
     with args.receipt.open("x", encoding="utf-8") as handle:
         json.dump(receipt, handle, indent=2)

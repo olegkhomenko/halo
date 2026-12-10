@@ -80,6 +80,24 @@ class ParseGenerationTests(unittest.TestCase):
             self.assertEqual(adapter_base_id(str(root)), "Qwen/Qwen3-4B-Instruct-2507")
             self.assertIsNone(adapter_base_id(str(root / "missing")))
 
+    def test_ministral3_native_tool_calls_parse_single_and_parallel(self) -> None:
+        single = '[TOOL_CALLS]search_docs[ARGS]{"query": "timeout setting", "k": 5}'
+        content, calls = parse_generation(single)
+        self.assertEqual(content, "")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0].name, "search_docs")
+        self.assertEqual(calls[0].arguments, {"query": "timeout setting", "k": 5})
+
+        parallel = (
+            '[TOOL_CALLS]open_page[ARGS]{"url": "https://docs.example.com/a"}'
+            '[TOOL_CALLS]open_page[ARGS]{"url": "https://docs.example.com/b", "offset": 2000}'
+        )
+        content, calls = parse_generation(parallel)
+        self.assertEqual(content, "")
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0].arguments["url"], "https://docs.example.com/a")
+        self.assertEqual(calls[1].arguments, {"url": "https://docs.example.com/b", "offset": 2000})
+
 
 if __name__ == "__main__":
     unittest.main()

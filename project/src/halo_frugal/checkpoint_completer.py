@@ -41,6 +41,7 @@ TOOLS = (
 )
 _THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 _TOOL_BLOCK = re.compile(r"<tool_call>\s*(.*?)\s*</tool_call>", re.DOTALL | re.IGNORECASE)
+_MISTRAL_ARGS_CALL = re.compile(r"\[TOOL_CALLS\]\s*([A-Za-z0-9_]+)\s*\[ARGS\]\s*(\{.*?\})(?=\s*(?:\[TOOL_CALLS\]|$))", re.DOTALL)
 
 
 def adapter_base_id(checkpoint: str) -> str | None:
@@ -131,14 +132,32 @@ def parse_generation(text: str) -> tuple[str, list[ToolCall]]:
             calls.append(parsed)
         answer = _TOOL_BLOCK.sub("", visible).strip()
         return answer, calls
+    # Native Ministral-3 / Mistral v7 syntax: [TOOL_CALLS]name[ARGS]{...}
+    mistral_matches = list(_MISTRAL_ARGS_CALL.finditer(visible))
+    if mistral_matches:
+        calls = []
+        for m in mistral_matches:
+            name, args_blob = m.group(1).strip(), m.group(2).strip()
+            try:
+                args = json.loads(args_blob)
+            except json.JSONDecodeError:
+                calls.append(ToolCall(name="", arguments={}, parsed=False, raw=m.group(0)))
+                continue
+            parsed = _call_from_json(json.dumps({"name": name, "arguments": args}))
+            calls.append(parsed if parsed is not None else ToolCall(name="", arguments={}, parsed=False, raw=m.group(0)))
+        answer = _MISTRAL_ARGS_CALL.sub("", visible).strip()
+        return answer, calls
     stripped = visible.strip()
     direct = _call_from_json(stripped)
     if direct is not None:
         return "", [direct]
+    json_calls: list[ToolCall] = []
     for blob in _json_objects(visible):
         parsed = _call_from_json(blob)
         if parsed is not None and parsed.name in TOOL_NAMES:
-            return "", [parsed]
+            json_calls.append(parsed)
+    if json_calls:
+        return "", json_calls
     return visible, []
 
 

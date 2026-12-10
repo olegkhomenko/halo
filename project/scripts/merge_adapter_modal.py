@@ -24,6 +24,7 @@ def merge_and_sync(
     bucket_dest: str,
     volume,
     base_dir_rel: str = "",
+    base_revision: str = BASE_MODEL["revision"],
 ) -> dict:
     """Merge the PEFT adapter with Halo's merge tool, verify files, and sync to HF bucket."""
     import shutil  # noqa: PLC0415
@@ -57,7 +58,7 @@ def merge_and_sync(
             (staged / "adapter_config.json").write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
             effective_adapter = staged
         else:
-            cmd.extend(["--base_revision", BASE_MODEL["revision"]])
+            cmd.extend(["--base_revision", base_revision])
         cmd.extend(["--adapter_dir", str(effective_adapter)])
         subprocess.run(cmd, cwd="/workspace", check=True)
     volume.commit()
@@ -85,6 +86,7 @@ def main() -> int:
     parser.add_argument("--adapter-rel", default="", help="path under /mnt/halo to the adapter")
     parser.add_argument("--local-adapter", type=Path, default=None, help="local PEFT adapter directory to upload")
     parser.add_argument("--base-dir-rel", default="", help="optional merged base directory under /mnt/halo")
+    parser.add_argument("--base-revision", default=BASE_MODEL["revision"], help="base revision SHA when merging onto Hub base")
     parser.add_argument("--merged-name", required=True, help="folder name under /mnt/halo/halo-frugal/merged/")
     parser.add_argument("--bucket-dest", default="", help="optional hf://buckets/... destination")
     parser.add_argument("--receipt", type=Path, required=True)
@@ -118,7 +120,14 @@ def main() -> int:
     )(merge_and_sync)
     adapter_arg = "__LOCAL__" if args.local_adapter is not None else args.adapter_rel
     with app.run():
-        receipt = run.remote(adapter_arg, args.merged_name, args.bucket_dest, volume, args.base_dir_rel)
+        receipt = run.remote(
+            adapter_arg,
+            args.merged_name,
+            args.bucket_dest,
+            volume,
+            args.base_dir_rel,
+            args.base_revision,
+        )
     args.receipt.parent.mkdir(parents=True, exist_ok=True)
     args.receipt.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"merged_dir": receipt["merged_dir"], "bucket_dest": receipt["bucket_dest"],

@@ -1,0 +1,44 @@
+# Evidence-grounded SFT v1 for Ministral-3-8B-Instruct-2512-BF16 (ft-mistral track).
+# Uses the proven multi-generator (Kimi + Mistral) open-licensed doc corpus with verbatim
+# Evidence quoting, distractor page-pivot recovery, keyword query-reformulation, 6144 context,
+# and 100 clean UltraChat tool-free rows (ZERO raw 2021 GSM8K labels).
+# Follows agent-docs/models/ministral3.md verbatim: regex LoRA on language_model layers only,
+# use_liger_kernel: false, assistant_message_template: "[/INST]", packing: false.
+# Effective batch 16 (2 x 8) x 390 steps ~= 3.0 epochs over ~2,100 traces; saves 130/260/390.
+
+model_name_or_path: mistralai/Ministral-3-8B-Instruct-2512-BF16
+use_liger_kernel: false
+
+dataset: project/artifacts/scaled/ministral3_sft_v1.jsonl
+conversation_field: messages
+tools_field: tools
+assistant_message_template: "[/INST]"
+test_size: 0.01
+
+use_peft: true
+lora_r: 64
+lora_alpha: 128
+lora_target_modules: '.*language_model\.layers\.\d+\.(self_attn\.(q_proj|k_proj|v_proj|o_proj)|mlp\.(gate_proj|up_proj|down_proj))'
+
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+max_steps: 390
+learning_rate: 8.0e-05
+lr_scheduler_type: cosine
+warmup_steps: 18
+gradient_checkpointing_kwargs:
+  use_reentrant: false
+
+max_length: 6144
+packing: false
+
+output_dir: project/artifacts/train/sft-ministral3-8b-evidence-v1
+save_strategy: steps
+save_steps: 130
+save_only_model: true
+save_total_limit: 4
+logging_steps: 5
+logging_first_step: true
+report_to: "none"
+eval_strategy: "no"
+dataloader_num_workers: 2
