@@ -1563,26 +1563,26 @@ Sources: (5 unrelated URLs)</pre>
             </tr>
             <tr>
               <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-modal" /></svg><strong>Modal</strong></span></td>
-              <td>H100 Evidence SFT (v1&ndash;v4), adapter merging, and parallel 3&times;/4&times; H100 evaluations</td>
+              <td>H100 Evidence SFT (v1&ndash;v5), adapter merging, and parallel 3&times;/4&times; H100 evaluations</td>
               <td>
-                4 SFT runs &middot; 3 merges &middot; 8 eval jobs
-                <button type="button" class="tip-btn" aria-label="Modal usage" data-tip="17-19 min per H100 SFT run, 2-3 min per merge, 14m 51s for 3-seed locked test on 3x H100, all run with block_network=True isolation.">i</button>
+                5 SFT runs &middot; 5 merges &middot; 13 eval jobs
+                <button type="button" class="tip-btn" aria-label="Modal usage" data-tip="17-26 min per H100 SFT run, 2 min per merge, 14m 51s for 3-seed locked test on 3x H100, plus 3-seed public holdout reproduction and GSM8K audits.">i</button>
               </td>
             </tr>
             <tr>
               <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-hf" /></svg><strong>HuggingFace Jobs</strong></span></td>
               <td>Paired 2&times; H200 online Environmental GRPO (vLLM + Halo trainer via NCCL)</td>
               <td>
-                4 GRPO runs &middot; 2.5 hrs H200 total
-                <button type="button" class="tip-btn" aria-label="HF Jobs usage" data-tip="GRPO v2b, v3, v4b, and v5 (5,440 multi-turn rollouts) paired with cpu-basic auto-cancel watchdogs and HF Bucket checkpoint sync.">i</button>
+                5 GRPO runs &middot; 3.2 hrs H200 total
+                <button type="button" class="tip-btn" aria-label="HF Jobs usage" data-tip="GRPO v2b, v3, v4b, v5, and v6b (>7,000 multi-turn rollouts) paired with cpu-basic auto-cancel watchdogs and HF Bucket checkpoint sync.">i</button>
               </td>
             </tr>
             <tr>
               <td><span class="ico-inline"><svg class="brand-ico lg" aria-hidden="true"><use href="#ico-mistral" /></svg><strong>Mistral</strong></span></td>
-              <td>Independent 113-row open holdout writer + second blind semantic judge</td>
+              <td>113-row open holdout writer, 216-row v6 train ablation, and blind semantic judge</td>
               <td>
-                113 holdout Qs + 90-Q blind audit
-                <button type="button" class="tip-btn" aria-label="Mistral usage" data-tip="Used mistral-large-2512 to author the zero-Kimi fresh holdout (httpx, Click, pytest, Caddy) and independently judge Base vs SFT v4 vs GRPO v5.">i</button>
+                329 verified Qs + 2 blind audits
+                <button type="button" class="tip-btn" aria-label="Mistral usage" data-tip="Used mistral-large-2512 to author the zero-Kimi fresh holdout (httpx, Click, pytest, Caddy), 216 open train rows for the v6 OOD ablation, and head-to-head blind semantic judging.">i</button>
               </td>
             </tr>
             <tr>
@@ -1608,35 +1608,38 @@ Sources: (5 unrelated URLs)</pre>
 
       <div class="grid-2">
         <div class="card">
-          <h3>Reproduce in 3 steps</h3>
-          <p style="margin-bottom:0.5rem;">All code, configs, 110 unit tests, and 100% open-licensed datasets are published openly.</p>
-          <pre class="cmd"># 1. Run 110 offline unit tests
-PYTHONPATH=project/src python3.12 -m unittest discover -s project/tests -p 'test_*.py'
+          <h3>Reproduce in one command</h3>
+          <p style="margin-bottom:0.5rem;">
+            <strong>Model:</strong> <code>okkkk3/halo-frugal-qwen3-4b-grpo-v5</code><br />
+            <strong>Open Dataset:</strong> <code>okkkk3/halo-frugal-open-docs</code> (112 offline unit tests)
+          </p>
+          <pre class="cmd"># Evaluate Base vs GRPO v5 on the 113-row public Mistral holdout (1 GPU)
+python project/scripts/reproduce_public_eval.py --compare-base --seed 0
 
-# 2. Build verbatim SFT v4 traces (27s)
-python3.12 project/scripts/scale_train_data.py build \
-  --verbatim-evidence --pivot-recovery --output-name evidence_sft_v4.jsonl
+# Score a single model checkpoint (finetune.eval_command)
+python project/scripts/reproduce_public_eval.py \
+  --checkpoint okkkk3/halo-frugal-qwen3-4b-grpo-v5 --seed 0
 
-# 3. Train SFT v4 + GRPO v5 &amp; run single-command public eval
-# Configs: project/configs/sft-qwen3-4b-evidence-v4.yaml
-#          project/configs/grpo-qwen3-4b-v5.yaml</pre>
+# Run all 112 offline unit tests
+PYTHONPATH=project/src python3.12 -m unittest discover -s project/tests -p 'test_*.py'</pre>
         </div>
 
         <div class="card">
-          <h3>Known trade-offs</h3>
+          <h3>Known trade-offs &amp; v6 ablation</h3>
           <ul class="clean">
             <li>
               <strong>GSM8K math (&minus;8 pts):</strong> Dropped from 94% to 86% as answers got 40% shorter, with 0/120 format bleed.
               <button type="button" class="tip-btn" aria-label="GSM8K detail" data-tip="GRPO token_budget=130 rewards crisp answers. Direct chat answers dropped from 655 to 394 chars on average; zero <tool_call>, Sources:, or refusal artifacts appeared in 120 non-tool prompts.">i</button>
             </li>
             <li>
-              <strong>Strict wording on exact answers:</strong> Factually right paraphrases score 0 on exact string equality; blind semantic judges put real accuracy at <strong>74&ndash;84%</strong>.
+              <strong>v6 OOD ablation lesson:</strong> Adding keyword query-reformulation + Mistral train rows lifted OOD holdout to <strong>42.65% (25.2&times; base)</strong> with only 2 turn-limits, but replaying terse raw 2021 GSM8K labels dropped math to 76% &mdash; so we kept the cleaner <code>grpo-v5-step75</code> as final.
+              <button type="button" class="tip-btn" aria-label="v6 ablation detail" data-tip="Full v6 artifacts saved in project/artifacts/eval/{grpo-v6-validation,fresh-holdout-v6-comparison,grpo-v6-regression-check,grpo-v6-wc-and-mistral-judge}.json. Shows why self-distilled CoTs are required for math replay and why we respect pre-registered promotion gates.">i</button>
+            </li>
+            <li>
+              <strong>Strict wording on exact answers:</strong> Factually right paraphrases score 0 on exact string equality; blind semantic judges put real accuracy at <strong>74&ndash;85%</strong>.
             </li>
             <li>
               <strong>Cautious abstention on OOD docs:</strong> On the harder Mistral holdout, GRPO v5 caught 22/24 missing answers with 14/89 false abstentions (vs 7/89 for SFT v4).
-            </li>
-            <li>
-              <strong>4B single-node scope:</strong> Tuned specifically for <code>Qwen3-4B-Instruct-2507</code> on H100/H200.
             </li>
           </ul>
         </div>
