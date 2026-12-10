@@ -471,3 +471,16 @@ Key highlights:
   - **3-Seed Mean `okkkk3/halo-frugal-qwen3-4b-grpo-v5`:** **Sel3 `0.386738` (`38.67%`, 22.87x Base)**, **All-5 `0.353065` (`35.31%`, 16.74x)**, Abst `91.7%` (all 3 seeds), Cite `44.38%`, **Tokens `17,594` (-21.3%)**, **Wall Time `369.2s` (-30.1% faster than Base!)**, **Malformed `0.0`**, **Tok/Sup `391` (28.6x leaner)**. Paired 1-seed `--compare-base` runs in 15 min on 1 H100.
 - **Scrubbed Trajectory & Staged Manifest:** Packaged secret-scanned Antigravity session (`competition/trajectories/antigravity-session.jsonl.gz`, 634 KB, 0 secret hits), updated `project/writeup/index.html` with HF repo IDs + `reproduce_public_eval.py` + v6 OOD ablation note, and populated + schema-validated `competition/submission.yaml` (`final_review: false`, 35 measured points, 14 artifacts) and `competition/SUBMISSION.md`.
 - **`work` (`ft-hf`) is 100% staged privately.** Next: branch `work-mistral` from `work` to build an independent `ft-mistral` submission on `mistralai/Ministral-3-8B-Instruct-2512-BF16` using our proven v5/v6 doc-research recipe (without raw 2021 GSM8K labels).
+
+## 2026-12-10 (Session 19 — `ft-mistral` Track on `work-mistral`: `Ministral-3-8B` Baseline & Evidence SFT v1)
+
+- Branched `work-mistral` from `work` (`4b151449`) to target **`ft-mistral`** on **`mistralai/Ministral-3-8B-Instruct-2512-BF16`** (pinned SHA `fb3313d27dd71163eb24636a1845883489b542f2`, Apache-2.0, ungated).
+- Added native Ministral-3 `[TOOL_CALLS]name[ARGS]{...}` single & parallel tool-call parsing to `checkpoint_completer.py` (9/9 parser unit tests passing) and exact-verified `2,109/2,120` multi-generator Kimi+Mistral + UltraChat SFT conversations (`max_tok=6,065`, exact `[/INST]` markers; zero raw 2021 GSM8K labels).
+- **Base `Ministral-3-8B` Baseline (`ap-PEkelpL4otdnr199waqIlz`, `project/artifacts/eval/ministral3-base-baseline.json`):**
+  - Frozen Val (91 Qs): Sel3 `10.29%`, All-5 `14.64%`, Exact `0.00%`, MH `30.86%`, Abst `0.0%`, Cite `24.90%`, Troubl `17.46%`, Tok `17,532`, Calls `262`, Mal `0`, TLim `10`.
+  - Mistral Open Holdout (113 Qs): Sel3 `0.00%`, All-5 `3.44%`, Exact `0.00%`, MH `0.00%`, Abst `0.0%`, Cite `13.95%`, Troubl `3.23%`, Tok `25,427`, Calls `367`, Mal `0`, TLim `37`.
+- **Ministral-3-8B Evidence SFT v1 (`ap-4tsyoqkwjHI6640gcyX3P1`, 42m 16s, 390 steps; eval `project/artifacts/eval/ministral3-sft-v1-validation.json`):**
+  - **`checkpoint-130` (~1.0 ep — Selected GRPO warm-start):** **Sel3 `58.24%` (5.66x Base)**, All-5 `54.34%`, **Exact `22.86%`** (8/35), **MH `51.85%`**, **Abst `100.0%`** (8/8), Cite `58.92%`, Troubl `38.10%`, **Tok `17,510` (< Base!)**, **Calls `254` (< Base!)**, Mal `0`, TLim `5`, `ep_ev=2/35`, **`false_abs=1/83`**.
+  - `checkpoint-260` (~2.0 ep): Sel3 `53.86%`, All-5 `52.83%`, Exact `17.14%`, MH `44.44%`, Abst `100.0%`, Cite `59.72%`, Troubl `42.86%`, Tok `18,363`, Calls `282`, Mal `0`, TLim `10`.
+  - `checkpoint-390` (~3.0 ep): Sel3 `56.87%`, **All-5 `56.76%` (new all-time SFT record!)**, Exact `20.00%`, MH `50.62%`, Abst `100.0%`, **Cite `63.17%`**, **Troubl `50.00%`**, Tok `18,602`, Calls `280`, Mal `0`, TLim `4`.
+- Merging `checkpoint-130` (`ministral3-sft-v1-step130-merged` -> `hf://buckets/okkkk3/halo-runs/ministral3-sft-v1-merged`) and launching online Environmental GRPO v1 + live White Circle on HF Jobs 2x H200.
