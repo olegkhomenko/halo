@@ -301,6 +301,8 @@ def ensure_halo_environment() -> type:
             extra_call_penalty: float = 0.0,
             exact_facts: bool = False,
             premature_abstention_penalty: float = 0.0,
+            multihop_call_budget: int = TOOL_CALL_BUDGET,
+            exempt_offset_calls: bool = False,
             **kwargs: Any,
         ) -> None:
             self.index_dir = Path(index_dir)
@@ -316,6 +318,8 @@ def ensure_halo_environment() -> type:
             self.extra_call_penalty = float(extra_call_penalty)
             self.exact_facts = bool(exact_facts)
             self.premature_abstention_penalty = float(premature_abstention_penalty)
+            self.multihop_call_budget = int(multihop_call_budget)
+            self.exempt_offset_calls = bool(exempt_offset_calls)
             self._pages = pages_by_url(self.index_dir)
             registry = NativeToolRegistry()
             registry.register(
@@ -359,6 +363,7 @@ def ensure_halo_environment() -> type:
                     "opened_urls": [],
                     "search_queries": [],
                     "observations": [],
+                    "offset_calls": 0,
                     "malformed_calls": 0,
                     "total_tokens": 0,
                 },
@@ -396,6 +401,8 @@ def ensure_halo_environment() -> type:
                 question=question,
             )
             if trajectory is not None:
+                if parsed_offset is not None:
+                    trajectory.info["offset_calls"] = int(trajectory.info.get("offset_calls") or 0) + 1
                 if opened:
                     urls = trajectory.info.setdefault("opened_urls", [])
                     if opened not in urls:
@@ -422,11 +429,18 @@ def ensure_halo_environment() -> type:
 
         def _tool_use_shaping(self, trajectory) -> float:
             shaping = super()._tool_use_shaping(trajectory)
+            ctx = trajectory.info.get(CONTEXT_KEY) or {}
             if self.extra_call_penalty > 0.0:
                 calls = int(trajectory.info.get(TOTAL_TOOL_CALLS_KEY) or 0)
-                shaping -= self.extra_call_penalty * max(0, calls - TOOL_CALL_BUDGET)
+                if self.exempt_offset_calls:
+                    calls = max(0, calls - int(trajectory.info.get("offset_calls") or 0))
+                budget = (
+                    self.multihop_call_budget
+                    if ctx.get("question_type") == "multi_hop"
+                    else TOOL_CALL_BUDGET
+                )
+                shaping -= self.extra_call_penalty * max(0, calls - budget)
             if self.premature_abstention_penalty > 0.0:
-                ctx = trajectory.info.get(CONTEXT_KEY) or {}
                 answer = trajectory.info.get("final_response") or "" if trajectory.info.get(COMPLETED_KEY) else ""
                 if ctx.get("is_answerable") and REFUSAL in answer.lower():
                     distinct_searches = len(set(trajectory.info.get("search_queries") or []))

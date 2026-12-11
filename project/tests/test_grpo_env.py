@@ -273,6 +273,15 @@ class LaunchTests(unittest.TestCase):
         self.assertIn("python scripts/training/sft.py", completed.stdout)
         self.assertNotIn("pip install vllm", source)
 
+    def test_ministral_grpo_v2_config_has_expected_ablation_knobs(self) -> None:
+        v2 = (ROOT / "project" / "configs" / "grpo-ministral3-8b-v2.yaml").read_text(encoding="utf-8")
+        self.assertIn("beta: 0.04", v2)
+        self.assertIn("learning_rate: 6.0e-06", v2)
+        self.assertIn("token_budget: 190", v2)
+        self.assertIn("multihop_call_budget: 3", v2)
+        self.assertIn("exempt_offset_calls: true", v2)
+        self.assertIn("use_liger_kernel: false", v2)
+
 
 if __name__ == "__main__":
     unittest.main()
