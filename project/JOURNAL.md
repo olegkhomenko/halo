@@ -505,3 +505,32 @@ Key highlights:
   - Cleaned 86 superseded merged transfer files from scratch bucket `okkkk3/halo-runs` to stay under HF's 100 GB private quota, uploaded **`okkkk3/halo-frugal-ministral3-8b-grpo-v1`** (`private=True`, weights `60622d88`, updated model card `3b47356e`).
   - Verified `reproduce_public_eval.py --compare-base` cold-start from HF Hub on 3x H100 (zero local volume mounted): **Base `0.89%` Sel3 / `4.17%` All-5 / `37.3` TLim / `364.7` calls / `25,440` tok / `792.2s`** -> **`okkkk3/halo-frugal-ministral3-8b-grpo-v1` `45.17%` Sel3 (51.01x Base, 0 variance across all 3 seeds) / `37.72%` All-5 / `0.0` TLim / `283.0` calls (-22.4%) / `22,157` tok (-12.9%) / `571.8s` (-27.8% faster)**.
 - Refreshed scrubbed trajectory (`competition/trajectories/antigravity-session.jsonl.gz`, 732 KB, 0 secrets), updated `project/writeup/index.html`, `competition/submission.yaml` (`track: "ft-mistral"`, `final_review: false`), and `competition/SUBMISSION.md`. Both `work` (`ft-hf`) and `work-mistral` (`ft-mistral`) are now 100% staged privately!
+
+
+## 2026-12-11 / 2026-12-12 — Controlled Ministral-3-8B GRPO v2 Ablation + Test-Time Tool-Budget Pareto Frontier (`ft-mistral` Promotion)
+
+### Root-Cause Diagnosis of GRPO v1 Post-Step-25 Collapse
+- `ministral3-grpo-v1` (`lr=1.5e-5, beta=0.02, token_budget=130, extra_call_penalty=0.04`) peaked early at `checkpoint-25` (`59.34%` val Sel3) then over-compressed across steps 50–100: Sel3 fell `-3.37 pts` (`55.97%`), Multi-Hop fell `-12.9 pts` (`58.0% -> 45.1%`), `offset` scrolls collapsed (`5 -> 2`, and `0` on locked test), and GSM8K fell `84% -> 75%` (`-9 pts`).
+- Root cause: `TOOL_CALL_BUDGET=2` penalized legitimate 3-call multi-hop trajectories (`search_docs` + 2× `open_page`) and deep-page `open_page(offset=...)` scrolls, while `lr=1.5e-5` / `beta=0.02` moved the 8B policy too aggressively.
+
+### Controlled Intervention (`grpo-ministral3-8b-v2.yaml` + `grpo_env.py`)
+- Added two backwards-compatible shaping knobs in `DocsIndexEnvironment._tool_use_shaping()`: `multihop_call_budget=3` and `exempt_offset_calls=true` (`114/114` offline unit tests passing).
+- Ran `grpo-ministral3-8b-v2.yaml` from the exact same `ministral3-sft-v1-step130-merged` base on HF Jobs `2× H200` (`okkkk3/6b1c3c9e83f78225c49d81f0`, `1h 24m`, `0.000 nats` NCCL parity, live White Circle ON): calmer `lr=6.0e-6`, `2×` stronger KL (`beta=0.04`), `token_budget=190`, `extra_call_penalty=0.02`.
+
+### Measured Results (`okkkk3/halo-frugal-ministral3-8b-grpo-v2`, merged `checkpoint-50`, weights `444635d0`)
+1. **Validation Dynamics (91 frozen Qs, `ministral3-grpo-v2-validation.json`):** Zero post-step-25 collapse (`58.65% -> 58.85% -> 58.52% -> 58.52%` across steps 25–100), Multi-Hop climbed monotonically (`53.1% -> 53.7% -> 55.6%`, `+7.5 to +8.7 pts` over v1 at steps 50–100), `offset` scrolls jumped `10×` (`2 -> 19–26`), `0` false abstentions, `0` malformed calls.
+2. **Locked 80-Q Reserved Test (3 paired seeds, zero variance, `ministral3-v2-locked-test-results.json`):**
+   - **Sel3:** `4.17%` (Base) → `56.51%` (v1) → **`60.91%` (`14.62×` Base, `+4.40 pts` vs v1)**
+   - **All-5:** `10.45%` → `57.51%` (v1) → **`59.72%` (`5.71×` Base, `+2.21 pts` vs v1)**
+   - **Multi-Hop:** `12.50%` → `40.97%` (v1) → **`54.17%` (`+13.20 pts` vs v1)**; **Citation Precision:** `12.27%` → `52.99%` (v1) → **`60.86%` (`+7.87 pts` vs v1)**
+   - **Efficiency & Stability:** `0.0` turn-limits, `0.0` malformed, `0.0` false abstentions, `21.0` deep `offset` scrolls (vs `0.0` in v1), **`263` tok/supported** (`5.06×` leaner than `1,330` Base), `-21.2%` faster wall time (`421.7s -> 332.2s`).
+3. **3-Seed Cold-Start HF Hub Open Holdout (113 Qs, zero local volumes, 19.5–22.9 min/seed, `ministral3-v2-public-holdout-3seed-reproduce.json`):**
+   - **Sel3:** `0.24%` (Base) → `45.17%` (v1) → **`46.70%` (`193.4×` paired Base, `+1.53 pts` vs v1)**
+   - **All-5:** `3.50%` → `37.72%` (v1) → **`39.17%` (`11.18×` paired Base, `+1.45 pts` vs v1)**; **Multi-Hop:** **`32.85%`** (`+4.59 pts` vs v1); **Troubleshooting:** **`12.90%`**
+   - `-13.9%` tokens (`25,781 -> 22,186`), `-14.6%` calls (`363 -> 310`), `-86.4%` turn-limits (`36.7 -> 5.0`), `3.03×` leaner tok/supported (`1,463 -> 482`), `-29.7%` faster (`654.0s -> 460.0s`).
+4. **Independent Audits (`ministral3-grpo-v2-wc-and-kimi-audit.json`, `ministral3-grpo-v2-step50-audit.json`):**
+   - **GSM8K Math Recovery:** `84.0%` (Base) → `75.0%` (v1) → **`79.0%` (v2, `+4.0 pts` recovered)**, `0/120` format bleed.
+   - **Live White Circle:** `8/91 -> 2/91` (`4/91 -> 0/91` local, `0` errors).
+   - **Kimi Blind Judge (`91/91` Qs, `0` errors):** Factual `65.4% -> 81.3%`, Grounded `61.5% -> 82.4%` (`30` wins / `51` ties).
+5. **16-Point Test-Time Tool-Budget Pareto Frontier (`ministral3-budget-pareto.json`, `max_rounds ∈ {2, 3, 4, 6}` on 113-Q open holdout):**
+   - Base stays near `0%` even at `max_rounds=6` (`0.72%`, burning `31.3k` tokens / `411` calls); SFT v1 saturates at `43.26%` (`4 -> 6` adds `+1,034` tok for `+0.0` gain); GRPO v1 dominates tight 3-round budgets (`42.03%`, `+7.05 pts` over SFT) and stops cleanly at 4 rounds (`45.17%`, `0` extra calls at 6); **GRPO v2 is the only model that continues scaling with test-time turns (`46.38% -> 47.11%` Sel3, `31.88% -> 34.06%` Multi-Hop from 4 → 6 rounds for just `+3` extra calls)**.

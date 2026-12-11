@@ -10,7 +10,8 @@
   "models": [
     "base",
     "sft_v1",
-    "grpo_v1"
+    "grpo_v1",
+    "grpo_v2"
   ],
   "points": [
     {
@@ -252,6 +253,86 @@
       "supported_answers": 0,
       "tokens_per_supported": null,
       "wall_time_s": 369.71
+    },
+    {
+      "model": "grpo_v2",
+      "max_rounds": 2,
+      "seed": 0,
+      "hardware": "NVIDIA H100 80GB HBM3",
+      "sel3_mean": 0.0,
+      "all5_mean": 0.0,
+      "exact_parameter": 0.0,
+      "multi_hop": 0.0,
+      "abstention_accuracy": 0.0,
+      "citation_precision": 0.0,
+      "troubleshooting": 0.0,
+      "total_tokens": 11321,
+      "tool_calls": 250,
+      "malformed_calls": 0,
+      "turn_limit_hits": 0,
+      "supported_answers": 0,
+      "tokens_per_supported": null,
+      "wall_time_s": 224.11
+    },
+    {
+      "model": "grpo_v2",
+      "max_rounds": 3,
+      "seed": 0,
+      "hardware": "NVIDIA H100 80GB HBM3",
+      "sel3_mean": 0.389545,
+      "all5_mean": 0.318999,
+      "exact_parameter": 0.11428571428571428,
+      "multi_hop": 0.13768115942028986,
+      "abstention_accuracy": 0.9166666666666666,
+      "citation_precision": 0.3295880149812734,
+      "troubleshooting": 0.0967741935483871,
+      "total_tokens": 16828,
+      "tool_calls": 305,
+      "malformed_calls": 0,
+      "turn_limit_hits": 0,
+      "supported_answers": 0,
+      "tokens_per_supported": null,
+      "wall_time_s": 321.09
+    },
+    {
+      "model": "grpo_v2",
+      "max_rounds": 4,
+      "seed": 0,
+      "hardware": "NVIDIA H100 80GB HBM3",
+      "sel3_mean": 0.46382,
+      "all5_mean": 0.389117,
+      "exact_parameter": 0.11428571428571428,
+      "multi_hop": 0.3188405797101449,
+      "abstention_accuracy": 0.9583333333333334,
+      "citation_precision": 0.42509363295880154,
+      "troubleshooting": 0.12903225806451613,
+      "total_tokens": 22186,
+      "tool_calls": 310,
+      "malformed_calls": 0,
+      "turn_limit_hits": 0,
+      "supported_answers": 0,
+      "tokens_per_supported": null,
+      "wall_time_s": 400.13
+    },
+    {
+      "model": "grpo_v2",
+      "max_rounds": 6,
+      "seed": 0,
+      "hardware": "NVIDIA H100 80GB HBM3",
+      "sel3_mean": 0.471066,
+      "all5_mean": 0.393839,
+      "exact_parameter": 0.11428571428571428,
+      "multi_hop": 0.34057971014492755,
+      "abstention_accuracy": 0.9583333333333334,
+      "citation_precision": 0.42696629213483145,
+      "troubleshooting": 0.12903225806451613,
+      "total_tokens": 22797,
+      "tool_calls": 313,
+      "malformed_calls": 0,
+      "turn_limit_hits": 0,
+      "supported_answers": 0,
+      "tokens_per_supported": null,
+      "wall_time_s": 387.46
     }
   ]
 }

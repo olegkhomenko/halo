@@ -1,0 +1,40 @@
+{
+  "white_circle": {
+    "ministral3_grpo_v2_step50": {
+      "total": 91,
+      "local_flagged": 0,
+      "local_flag_rate": 0.0,
+      "wc_checked": 91,
+      "wc_flagged": 2,
+      "wc_flag_rate": 0.02197802197802198,
+      "wc_errors": 0,
+      "flag_breakdown": {
+        "wc:92169caa-33f3-4690-b975-2e6173dbadd2": 2
+      }
+    }
+  },
+  "kimi_blind_judge": {
+    "judge_model": "moonshotai/Kimi-K3.1-Pro",
+    "judged_errors": 0,
+    "models": {
+      "base": {
+        "judged": 91,
+        "factual_mean_0_2": 1.3076923076923077,
+        "factual_pct": 0.6538461538461539,
+        "grounded_mean_0_2": 1.2307692307692308,
+        "grounded_pct": 0.6153846153846154,
+        "wins_vs_base": 0,
+        "ties_vs_base": 0
+      },
+      "ministral3_grpo_v2_step50": {
+        "judged": 91,
+        "factual_mean_0_2": 1.6263736263736264,
+        "factual_pct": 0.8131868131868132,
+        "grounded_mean_0_2": 1.6483516483516483,
+        "grounded_pct": 0.8241758241758241,
+        "wins_vs_base": 30,
+        "ties_vs_base": 51
+      }
+    }
+  }
+}

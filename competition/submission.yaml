@@ -28,9 +28,9 @@ partner_tracks:
   - modal
   - lovable
 
-title: "Halo-Frugal (ft-mistral): Teaching Ministral-3-8B to search, verify, quote, and abstain with Halo SFT + White Circle GRPO"
+title: "Halo-Frugal (ft-mistral): Teaching Ministral-3-8B to search, verify, quote, and abstain with Halo SFT + White Circle GRPO v2"
 
-description: "Two-stage post-training of mistralai/Ministral-3-8B-Instruct-2512-BF16 inside Halo 1.3.0: language-model-only regex LoRA Evidence SFT v1 (Pixtral vision tower frozen at 0.00% trainable) on 2,109 verified multi-generator Kimi + Mistral traces across 18 open-licensed doc corpora plus 100 clean UltraChat rows, followed by online Environmental GRPO v1 with 0.000-nats full-weight NCCL sync to vLLM, live White Circle trajectory verification, Halo native tool shaping, and strict exact-parameter reward alignment."
+description: "Two-stage post-training of mistralai/Ministral-3-8B-Instruct-2512-BF16 inside Halo 1.3.0: language-model-only regex LoRA Evidence SFT v1 (Pixtral vision tower frozen at 0.00% trainable) on 2,109 verified multi-generator Kimi + Mistral traces across 18 open-licensed doc corpora plus 100 clean UltraChat rows, followed by calibrated Environmental GRPO v2 (lr=6e-6, beta=0.04, token_budget=190, multihop_call_budget=3, exempt_offset_calls=true) with 0.000-nats full-weight NCCL sync to vLLM and live White Circle trajectory verification, eliminating GRPO v1 post-step-25 collapse, pushing locked test Sel3 to 60.91% (14.62x) and open holdout to 46.70% while recovering +4 pts on GSM8K."
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -40,10 +40,10 @@ base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
 run:
   command: "python project/scripts/reproduce_public_eval.py --compare-base --seed 0"
-  config: "project/configs/grpo-ministral3-8b-v1.yaml"
+  config: "project/configs/grpo-ministral3-8b-v2.yaml"
   gpus: 1
   hardware: "H100"
-  minutes: 25
+  minutes: 22
 
 # ------------------------------------------------------------------------------------------------------------
 # 3. What you measured                                                                          (every track)
@@ -52,49 +52,51 @@ run:
 result:
   metric: "Selection-3 Mean accuracy (Exact Parameter / Multi-Hop / Abstention) on 113-row public open holdout"
   unit: "fraction"
-  baseline: 0.008856
-  value: 0.451743
+  baseline: 0.002415
+  value: 0.46704
   repeats: 3
   seed: null
-  conditions: "3 paired seeds (0, 1, 2) run on unmodified Halo 1.3.0 Docker image (1 H100 per seed, zero local volume mounted) pulling mistralai/Ministral-3-8B-Instruct-2512-BF16 (fb3313d27dd71163eb24636a1845883489b542f2), okkkk3/halo-frugal-ministral3-8b-grpo-v1, and okkkk3/halo-frugal-open-docs (113 unseen open-licensed questions across httpx, Click, pytest, Caddy). Greedy decoding, max 4 tool turns, 512 tokens/turn, 2000-char passages. Also reports 3-seed locked 80-question reserved test split (Adyen, Convex, PostHog, Qdrant), 91-Q validation, and independent White Circle, Kimi blind judge, and GSM8K audits."
+  conditions: "3 paired seeds (0, 1, 2) run on unmodified Halo 1.3.0 Docker image (1 H100 per seed, zero local volume mounted; cold-start wall times 19.5-22.9 min) pulling mistralai/Ministral-3-8B-Instruct-2512-BF16 (fb3313d27dd71163eb24636a1845883489b542f2), okkkk3/halo-frugal-ministral3-8b-grpo-v2, and okkkk3/halo-frugal-open-docs (113 unseen open-licensed questions across httpx, Click, pytest, Caddy). Greedy decoding, max 4 tool turns, 512 tokens/turn, 2000-char passages. Also reports 3-seed locked 80-question reserved test split (Adyen, Convex, PostHog, Qdrant), 16-point test-time budget Pareto frontier, GRPO v1 vs v2 controlled ablation, and independent White Circle, Kimi blind judge, and GSM8K audits."
   points:
-    - {label: "Public Holdout 3-Seed Mean Sel3 (113 Open Qs)", baseline: 0.008856, value: 0.451743}
-    - {label: "Public Holdout 3-Seed Mean All-5 (113 Open Qs)", baseline: 0.041661, value: 0.377195}
+    - {label: "Public Holdout 3-Seed Mean Sel3 (113 Open Qs)", baseline: 0.002415, value: 0.46704}
+    - {label: "Public Holdout 3-Seed Mean All-5 (113 Open Qs)", baseline: 0.035024, value: 0.391674}
     - {label: "Public Holdout 3-Seed Mean Exact Parameter", baseline: 0.0, value: 0.114286}
-    - {label: "Public Holdout 3-Seed Mean Multi-Hop", baseline: 0.02657, value: 0.282609}
+    - {label: "Public Holdout 3-Seed Mean Multi-Hop", baseline: 0.007246, value: 0.328502}
     - {label: "Public Holdout 3-Seed Mean Abstention", baseline: 0.0, value: 0.958333}
-    - {label: "Public Holdout 3-Seed Mean Citation Precision", baseline: 0.149478, value: 0.423221}
-    - {label: "Public Holdout 3-Seed Mean Troubleshooting", baseline: 0.032258, value: 0.107527}
-    - {label: "Public Holdout 3-Seed Mean Generated Tokens", baseline: 25440.0, value: 22156.7}
-    - {label: "Public Holdout 3-Seed Mean Tool Calls", baseline: 364.7, value: 283.0}
+    - {label: "Public Holdout 3-Seed Mean Citation Precision", baseline: 0.135612, value: 0.428215}
+    - {label: "Public Holdout 3-Seed Mean Troubleshooting", baseline: 0.032258, value: 0.129032}
+    - {label: "Public Holdout 3-Seed Mean Generated Tokens", baseline: 25780.7, value: 22185.7}
+    - {label: "Public Holdout 3-Seed Mean Tool Calls", baseline: 363.0, value: 310.0}
     - {label: "Public Holdout 3-Seed Mean Malformed Calls", baseline: 0.0, value: 0.0}
-    - {label: "Public Holdout 3-Seed Mean Turn-Limit Hits", baseline: 37.3, value: 0.0}
-    - {label: "Public Holdout 3-Seed Mean Wall Time (s)", baseline: 792.2, value: 571.8}
-    - {label: "Public Holdout 3-Seed Mean Tokens per Supported Answer", baseline: 1374.7, value: 478.3}
-    - {label: "Public Holdout Seed 0 Sel3", baseline: 0.012077, value: 0.451743}
-    - {label: "Public Holdout Seed 1 Sel3", baseline: 0.007246, value: 0.451743}
-    - {label: "Public Holdout Seed 2 Sel3", baseline: 0.007246, value: 0.451743}
-    - {label: "Locked Reserved Test 3-Seed Mean Sel3 (80 Qs)", baseline: 0.041667, value: 0.565146}
-    - {label: "Locked Reserved Test 3-Seed Mean All-5 (80 Qs)", baseline: 0.103148, value: 0.57506}
+    - {label: "Public Holdout 3-Seed Mean Turn-Limit Hits", baseline: 36.7, value: 5.0}
+    - {label: "Public Holdout 3-Seed Mean Wall Time (s)", baseline: 654.0, value: 460.0}
+    - {label: "Public Holdout 3-Seed Mean Tokens per Supported Answer", baseline: 1462.9, value: 482.3}
+    - {label: "Public Holdout Seed 0 Sel3", baseline: 0.0, value: 0.471061}
+    - {label: "Public Holdout Seed 1 Sel3", baseline: 0.0, value: 0.46382}
+    - {label: "Public Holdout Seed 2 Sel3", baseline: 0.007246, value: 0.466235}
+    - {label: "Public Holdout Budget Pareto max_rounds=6 Sel3", baseline: 0.007246, value: 0.471061}
+    - {label: "Locked Reserved Test 3-Seed Mean Sel3 (80 Qs)", baseline: 0.041667, value: 0.609127}
+    - {label: "Locked Reserved Test 3-Seed Mean All-5 (80 Qs)", baseline: 0.104537, value: 0.597189}
     - {label: "Locked Reserved Test 3-Seed Mean Exact Parameter (28 Qs)", baseline: 0.0, value: 0.285714}
-    - {label: "Locked Reserved Test 3-Seed Mean Multi-Hop (24 Qs)", baseline: 0.125, value: 0.409722}
+    - {label: "Locked Reserved Test 3-Seed Mean Multi-Hop (24 Qs)", baseline: 0.125, value: 0.541667}
     - {label: "Locked Reserved Test 3-Seed Mean Abstention (8 Qs)", baseline: 0.0, value: 1.0}
-    - {label: "Locked Reserved Test 3-Seed Mean Citation Precision", baseline: 0.115741, value: 0.529861}
-    - {label: "Locked Reserved Test 3-Seed Mean Troubleshooting (20 Qs)", baseline: 0.275, value: 0.65}
-    - {label: "Locked Reserved Test 3-Seed Mean Generated Tokens", baseline: 14346.0, value: 14786.7}
-    - {label: "Locked Reserved Test 3-Seed Mean Tool Calls", baseline: 265.3, value: 194.7}
+    - {label: "Locked Reserved Test 3-Seed Mean Citation Precision", baseline: 0.122685, value: 0.608565}
+    - {label: "Locked Reserved Test 3-Seed Mean Troubleshooting (20 Qs)", baseline: 0.275, value: 0.55}
+    - {label: "Locked Reserved Test 3-Seed Mean Generated Tokens", baseline: 14169.0, value: 14738.0}
+    - {label: "Locked Reserved Test 3-Seed Mean Tool Calls", baseline: 267.0, value: 207.0}
+    - {label: "Locked Reserved Test 3-Seed Mean Deep Offset Scrolls", baseline: 9.0, value: 21.0}
     - {label: "Locked Reserved Test 3-Seed Mean Malformed Calls", baseline: 0.0, value: 0.0}
-    - {label: "Locked Reserved Test 3-Seed Mean Turn-Limit Hits", baseline: 21.3, value: 0.0}
+    - {label: "Locked Reserved Test 3-Seed Mean Turn-Limit Hits", baseline: 22.7, value: 0.0}
     - {label: "Locked Reserved Test 3-Seed Mean False Abstentions (72 Qs)", baseline: 0.0, value: 0.0}
-    - {label: "Locked Reserved Test 3-Seed Mean Wall Time (s)", baseline: 410.4, value: 314.7}
-    - {label: "Locked Reserved Test 3-Seed Mean Tokens per Supported Answer", baseline: 1390.2, value: 295.7}
-    - {label: "Frozen Validation Sel3 (91 Qs)", baseline: 0.102881, value: 0.593416}
-    - {label: "Frozen Validation All-5 (91 Qs)", baseline: 0.146444, value: 0.593227}
+    - {label: "Locked Reserved Test 3-Seed Mean Wall Time (s)", baseline: 421.7, value: 332.2}
+    - {label: "Locked Reserved Test 3-Seed Mean Tokens per Supported Answer", baseline: 1330.4, value: 263.2}
+    - {label: "Frozen Validation Sel3 (91 Qs)", baseline: 0.102881, value: 0.588536}
+    - {label: "Frozen Validation All-5 (91 Qs)", baseline: 0.146444, value: 0.568842}
     - {label: "Live White Circle Policy Flags on Validation (91 Qs)", baseline: 8, value: 2}
     - {label: "Local Policy Flags on Validation (91 Qs)", baseline: 4, value: 0}
-    - {label: "Kimi Blind Semantic Judge Factual Accuracy (88 val Qs)", baseline: 0.6364, value: 0.8182}
-    - {label: "Kimi Blind Semantic Judge Groundedness (88 val Qs)", baseline: 0.6136, value: 0.8239}
-    - {label: "Tool-Free GSM8K Non-Regression Accuracy (100 test Qs)", baseline: 0.84, value: 0.75}
+    - {label: "Kimi Blind Semantic Judge Factual Accuracy (91 val Qs)", baseline: 0.6538, value: 0.8132}
+    - {label: "Kimi Blind Semantic Judge Groundedness (91 val Qs)", baseline: 0.6154, value: 0.8242}
+    - {label: "Tool-Free GSM8K Non-Regression Accuracy (100 test Qs)", baseline: 0.84, value: 0.79}
     - {label: "Tool-Free Format Bleed (100 GSM8K + 20 Chat prompts)", baseline: 0, value: 0}
 
 # ------------------------------------------------------------------------------------------------------------
@@ -111,15 +113,15 @@ optimization:
 # 5. Post-training tracks                                                                         (ft-* only)
 # ------------------------------------------------------------------------------------------------------------
 finetune:
-  checkpoint: "okkkk3/halo-frugal-ministral3-8b-grpo-v1"
-  recipe: "project/configs/grpo-ministral3-8b-v1.yaml"
-  command: "python project/scripts/run_modal_evidence_sft.py --base-model-id mistralai/Ministral-3-8B-Instruct-2512-BF16 --base-revision fb3313d27dd71163eb24636a1845883489b542f2 --conversations ministral3_sft_v1.jsonl --recipe project/configs/sft-ministral3-8b-evidence-v1.yaml && python project/scripts/train_grpo.py project/configs/grpo-ministral3-8b-v1.yaml"
+  checkpoint: "okkkk3/halo-frugal-ministral3-8b-grpo-v2"
+  recipe: "project/configs/grpo-ministral3-8b-v2.yaml"
+  command: "python project/scripts/run_modal_evidence_sft.py --base-model-id mistralai/Ministral-3-8B-Instruct-2512-BF16 --base-revision fb3313d27dd71163eb24636a1845883489b542f2 --conversations ministral3_sft_v1.jsonl --recipe project/configs/sft-ministral3-8b-evidence-v1.yaml && python project/scripts/train_grpo.py project/configs/grpo-ministral3-8b-v2.yaml"
   dataset: "okkkk3/halo-frugal-open-docs"
   dataset_code: "project/scripts/scale_train_data.py"
   generated_with:
     - "nebius: moonshotai/Kimi-K3.1-Pro"
     - "mistral: mistral-large-2512"
-  eval_command: "python project/scripts/reproduce_public_eval.py --checkpoint okkkk3/halo-frugal-ministral3-8b-grpo-v1 --seed 0"
+  eval_command: "python project/scripts/reproduce_public_eval.py --checkpoint okkkk3/halo-frugal-ministral3-8b-grpo-v2 --seed 0"
   eval_data: "https://huggingface.co/datasets/okkkk3/halo-frugal-open-docs/tree/main/eval/fresh_holdout"
   post: ""
 
@@ -127,7 +129,7 @@ finetune:
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "White Circle (live POST /api/events full-trajectory verification across all 100 steps of Ministral-3-8B GRPO v1 + 273 audit checks, cutting live flags from 8/91 to 2/91 and local flags from 4/91 to 0/91); Firecrawl (2,026 credits crawling 22 open-licensed doc roots, 1,194 kept pages); Nebius Token Factory (moonshotai/Kimi-K3.1-Pro generating 1,922 verified training rows + independent 88-Q non-Mistral blind semantic audit); Modal (H100 Evidence SFT v1, 2 LoRA merges, and 7 parallel H100 evaluation and cold-start Hub reproduction jobs); Lovable (interactive dual-mode public report and trajectory explorer built from project/writeup/index.html)."
+  used: "White Circle (live POST /api/events full-trajectory verification across all 200 steps of Ministral-3-8B GRPO v1 and v2 + 364 audit checks, cutting live flags from 8/91 to 2/91 and local flags from 4/91 to 0/91); Firecrawl (2,026 credits crawling 22 open-licensed doc roots, 1,194 kept pages); Nebius Token Factory (moonshotai/Kimi-K3.1-Pro generating 1,922 verified training rows + independent 91-Q non-Mistral blind semantic audit); Modal (H100 Evidence SFT v1, 3 LoRA merges, 16-point budget Pareto sweep, and parallel H100 evaluation and cold-start Hub reproduction jobs); Lovable (interactive dual-mode public showcase and trajectory explorer created via Lovable MCP, synced via Lovable GitHub integration, and deployed on Lovable)."
   url: ""
   video: ""
 
@@ -140,24 +142,28 @@ trajectories:
 builds_on: []
 writeup: ""
 artifacts:
+  - "project/artifacts/eval/ministral3-v2-public-holdout-3seed-reproduce.json"
+  - "project/artifacts/eval/ministral3-v2-locked-test-results.json"
+  - "project/artifacts/eval/ministral3-budget-pareto.json"
+  - "project/artifacts/eval/ministral3-grpo-v2-validation.json"
+  - "project/artifacts/eval/ministral3-grpo-v2-wc-and-kimi-audit.json"
+  - "project/artifacts/eval/ministral3-grpo-v2-step50-audit.json"
   - "project/artifacts/eval/ministral3-public-holdout-3seed-reproduce.json"
   - "project/artifacts/eval/ministral3-locked-test-results.json"
-  - "project/artifacts/eval/ministral3-fresh-holdout.json"
   - "project/artifacts/eval/ministral3-grpo-v1-validation.json"
   - "project/artifacts/eval/ministral3-sft-v1-validation.json"
   - "project/artifacts/eval/ministral3-base-baseline.json"
   - "project/artifacts/eval/ministral3-grpo-v1-wc-and-kimi-audit.json"
   - "project/artifacts/eval/ministral3-grpo-v1-regression-check.json"
-  - "project/writeup/index.html"
   - "project/JOURNAL.md"
 agents:
   - {name: "Grok", model: "Grok 4.7"}
   - {name: "Codex", model: "GPT-6.2"}
   - {name: "Antigravity", model: "Gemini 3.1 Pro"}
-notes: "Independent ft-mistral entry staged privately on origin/work-mistral alongside separate ft-hf entry on origin/work. Before cutoff: flip okkkk3/halo-frugal-ministral3-8b-grpo-v1 and okkkk3/halo-frugal-open-docs public, deploy Lovable writeup, post on X, set final_review: true, and push work-mistral to public fork."
-limitations: "Tool-free GSM8K accuracy carries a 9-point conciseness trade-off (0.84 -> 0.75) with 0/120 format bleed as direct chat replies shorten from 935 to 294 chars. Live White Circle validation flags dropped from 8/91 to 2/91 (0/91 local flags). Strict exact-parameter string equality penalizes factually valid paraphrases; independent Kimi blind judge rates factual accuracy at 81.8% and groundedness at 82.4%. Language-model-only regex LoRA froze the Pixtral vision tower (0.00% trainable); multimodal image tasks were not evaluated. Cold-start paired 2-model --compare-base takes 20-25 min on H100 SXM (up to 36 min on slower H100 PCIe); single-model finetune.eval_command finishes in ~10-13 min."
+notes: "Independent ft-mistral entry promoted to calibrated GRPO v2 step 50 (okkkk3/halo-frugal-ministral3-8b-grpo-v2), staged privately on origin/work-mistral alongside separate ft-hf entry on origin/work. Before cutoff: flip okkkk3/halo-frugal-ministral3-8b-grpo-v2 and okkkk3/halo-frugal-open-docs public, deploy Lovable writeup, post on X, set final_review: true, and push work-mistral to public fork."
+limitations: "Tool-free GSM8K accuracy carries a 5-point conciseness trade-off (0.84 -> 0.79, recovered +4 pts from GRPO v1's 0.75) with 0/120 format bleed as direct chat replies shorten from 935 to 311 chars. Live White Circle validation flags dropped from 8/91 to 2/91 (0/91 local flags). On the 113-Q open holdout, turn-limit hits dropped 86.4% (36.7 -> 5.0) while remaining 0.0 on the 80-Q locked test; GRPO v2 scales further at max_rounds=6 (47.11% Sel3, 34.06% Multi-Hop). Strict exact-parameter string equality penalizes factually valid paraphrases; independent Kimi blind judge rates factual accuracy at 81.3% and groundedness at 82.4%. Language-model-only regex LoRA froze the Pixtral vision tower (0.00% trainable); multimodal image tasks were not evaluated."
 extra:
   model: "mistralai/Ministral-3-8B-Instruct-2512-BF16"
   base_revision: "fb3313d27dd71163eb24636a1845883489b542f2"
   locked_test_sel3_baseline: "0.041667"
-  locked_test_sel3_value: "0.565146"
+  locked_test_sel3_value: "0.609127"
