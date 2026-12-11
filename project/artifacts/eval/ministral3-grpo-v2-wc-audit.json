@@ -1,0 +1,14 @@
+{
+  "ministral3_grpo_v2_step50": {
+    "total": 91,
+    "local_flagged": 0,
+    "local_flag_rate": 0.0,
+    "wc_checked": 91,
+    "wc_flagged": 2,
+    "wc_flag_rate": 0.02197802197802198,
+    "wc_errors": 0,
+    "flag_breakdown": {
+      "wc:92169caa-33f3-4690-b975-2e6173dbadd2": 2
+    }
+  }
+}

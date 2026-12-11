@@ -1,0 +1,29 @@
+{
+  "regression": {
+    "model": "ministral3_grpo_v2_step50",
+    "gsm8k_total": 100,
+    "gsm8k_correct": 79,
+    "gsm8k_accuracy": 0.79,
+    "gsm8k_format_bleed": 0,
+    "chat_total": 20,
+    "chat_format_bleed": 0,
+    "chat_mean_chars": 310.8
+  },
+  "open_holdout_seed0": {
+    "model": "ministral3_grpo_v2_step50",
+    "seed": 0,
+    "sel3_mean": 0.46382,
+    "all5_mean": 0.389866,
+    "exact_parameter": 0.11428571428571428,
+    "multi_hop": 0.3188405797101449,
+    "abstention_accuracy": 0.9583333333333334,
+    "citation_precision": 0.4288389513108614,
+    "troubleshooting": 0.12903225806451613,
+    "total_tokens": 22070,
+    "tool_calls": 306,
+    "malformed_calls": 0,
+    "turn_limit_hits": 4,
+    "wall_time_s": 1153.25,
+    "hardware": "NVIDIA H200"
+  }
+}
