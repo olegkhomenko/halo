@@ -50,7 +50,7 @@ from halo_frugal.sites import Matrix, Slot, load_matrix  # noqa: E402
 CONFIG_PATH = ROOT / "project" / "sites_fresh_holdout.json"
 RAW_FRESH = ROOT / "project" / "raw_crawl_fresh"
 OUT_DIR = ROOT / "project" / "artifacts" / "fresh_holdout"
-DEFAULT_RELEASE = Path("/private/tmp/halo-finalization.XIn5L5/frozen-release")
+DEFAULT_RELEASE = Path(os.environ.get("HALO_FRUGAL_RELEASE_DIR", str(ROOT / "project" / "artifacts" / "frozen-release")))
 SCALED_TRAIN = ROOT / "project" / "artifacts" / "scaled" / "train_scaled.jsonl"
 MAX_CREDITS = 400
 

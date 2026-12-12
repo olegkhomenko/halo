@@ -4,7 +4,12 @@
 # Uses Halo native tool_shaping (extra_call_penalty=0.04, turn_overflow_penalty=0.25),
 # token_budget=130, lr=1.5e-5, beta=0.02, rollout_actor_budget=3, White Circle ON.
 
+# Note: `/outputs/...` paths below reflect the original HF Jobs bucket mount. For clean-checkout
+# single-node reproduction, `python project/scripts/reproduce_training.py --track ft-hf`
+# rewrites all paths to `--work-dir` and downloads the verified dataset + index from HF Hub.
+
 model_name_or_path: /outputs/sft-v4-merged
+seed: 42
 attn_implementation: flash_attention_2
 
 use_peft: true

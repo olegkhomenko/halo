@@ -4,6 +4,8 @@
 # Saves checkpoints at steps 100 (~1.0 ep), 200 (~2.0 ep), and 300 (~3.0 ep) for validation selection.
 
 model_name_or_path: Qwen/Qwen3-4B-Instruct-2507
+model_revision: cdbee75f17c01a7cc42f958dc650907174af0554
+seed: 42
 
 dataset: project/artifacts/scaled/evidence_sft_v4.jsonl
 conversation_field: messages

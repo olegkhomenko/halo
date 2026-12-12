@@ -30,7 +30,7 @@ partner_tracks:
 
 title: "Halo-Frugal: Teaching Qwen3-4B to search, verify, quote, and abstain with Halo SFT + White Circle GRPO"
 
-description: "Two-stage post-training of Qwen/Qwen3-4B-Instruct-2507 inside Halo 1.3.0: Evidence SFT v4 on 1,594 verified multi-turn traces across 18 open-licensed documentation corpora (with verbatim Evidence quoting and distractor page-pivot recovery), followed by online Environmental GRPO v5 over a local BM25/hybrid docs index with live White Circle full-trajectory verification, Halo native tool shaping, and strict exact-parameter reward alignment."
+description: "Two-stage post-training of Qwen/Qwen3-4B-Instruct-2507 (rev cdbee75f17c01a7cc42f958dc650907174af0554, seed=42) inside Halo 1.3.0: Evidence SFT v4 on 1,594 verified multi-turn traces across 18 open-licensed documentation corpora (with verbatim Evidence quoting and distractor page-pivot recovery), followed by online Environmental GRPO v5 over a local BM25/hybrid docs index with live White Circle full-trajectory verification, Halo native tool shaping, and strict exact-parameter reward alignment. Raises 113-Q public open-holdout Selection-3 Mean by +36.98 pts (1.69% -> 38.67%, with +33.02 pts from SFT and +3.96 pts incremental GRPO) while cutting generated tokens by 21.3% and wall time by 30.1%, lifts the 80-Q reused reserved test by +48.35 pts (6.02% -> 54.37%), and cuts live White Circle validation flags from 14/91 to 0/91; carries a -8.0 pt GSM8K trade-off (94% -> 86%) and 11.7 mean holdout turn-limit hits."
 
 base_commit: "db5cca3f2f529557a50dc9c76d116469dfbbdb32"
 
@@ -56,7 +56,7 @@ result:
   value: 0.386738
   repeats: 3
   seed: null
-  conditions: "3 paired seeds (0, 1, 2) run on unmodified Halo 1.3.0 Docker image (1 H100 per seed) pulling Qwen/Qwen3-4B-Instruct-2507 (cdbee75f17c01a7cc42f958dc650907174af0554), okkkk3/halo-frugal-qwen3-4b-grpo-v5, and okkkk3/halo-frugal-open-docs (113 unseen Mistral-authored questions across httpx, Click, pytest, Caddy). Greedy decoding, max 4 tool turns, 512 tokens/turn, 2000-char passages. Also reports 3-seed locked 80-question reserved test split (Adyen, Convex, PostHog, Qdrant) and independent White Circle, blind semantic judge, and GSM8K audits."
+  conditions: "3 paired seeds (0, 1, 2) on unmodified Halo 1.3.0 Docker image (1 H100 per seed) pulling Qwen/Qwen3-4B-Instruct-2507 (cdbee75f17c01a7cc42f958dc650907174af0554), okkkk3/halo-frugal-qwen3-4b-grpo-v5, and okkkk3/halo-frugal-open-docs (113 unseen Mistral-authored questions across httpx, Click, pytest, Caddy; zero Kimi authorship). Greedy decoding, max 4 tool turns, 512 tokens/turn, 2000-char passages. Three evaluation tiers are explicitly separated: 91-Q validation (checkpoint selection), 80-Q reused reserved test (Adyen, Convex, PostHog, Qdrant; evaluated across Qwen GRPO v5, Ministral GRPO v1, and Ministral GRPO v2 for cross-model comparison rather than single-shot untouched use), and 113-Q public open holdout. Also reports White Circle, dual blind semantic judge, and GSM8K audits."
   points:
     - {label: "Public Holdout 3-Seed Mean Sel3 (113 Mistral Qs)", baseline: 0.016908, value: 0.386738}
     - {label: "Public Holdout 3-Seed Mean All-5 (113 Mistral Qs)", baseline: 0.021091, value: 0.353065}
@@ -74,18 +74,18 @@ result:
     - {label: "Public Holdout Seed 0 Sel3", baseline: 0.016908, value: 0.380297}
     - {label: "Public Holdout Seed 1 Sel3", baseline: 0.016908, value: 0.389959}
     - {label: "Public Holdout Seed 2 Sel3", baseline: 0.016908, value: 0.389959}
-    - {label: "Locked Reserved Test 3-Seed Mean Sel3 (80 Qs)", baseline: 0.060185, value: 0.543651}
-    - {label: "Locked Reserved Test 3-Seed Mean All-5 (80 Qs)", baseline: 0.113704, value: 0.534597}
-    - {label: "Locked Reserved Test 3-Seed Mean Exact Parameter (28 Qs)", baseline: 0.0, value: 0.214286}
-    - {label: "Locked Reserved Test 3-Seed Mean Multi-Hop (24 Qs)", baseline: 0.180556, value: 0.416667}
-    - {label: "Locked Reserved Test 3-Seed Mean Abstention (8 Qs)", baseline: 0.0, value: 1.0}
-    - {label: "Locked Reserved Test 3-Seed Mean Citation Precision", baseline: 0.12963, value: 0.550317}
-    - {label: "Locked Reserved Test 3-Seed Mean Troubleshooting (20 Qs)", baseline: 0.258333, value: 0.491667}
-    - {label: "Locked Reserved Test 3-Seed Mean Generated Tokens", baseline: 12918.3, value: 12601.3}
-    - {label: "Locked Reserved Test 3-Seed Mean Tool Calls", baseline: 149.7, value: 210.0}
-    - {label: "Locked Reserved Test 3-Seed Mean Malformed Calls", baseline: 3.7, value: 0.0}
-    - {label: "Locked Reserved Test 3-Seed Mean Wall Time (s)", baseline: 433.3, value: 423.6}
-    - {label: "Locked Reserved Test 3-Seed Mean Tokens per Supported Answer", baseline: 1387.0, value: 261.0}
+    - {label: "Reused Reserved Test 3-Seed Mean Sel3 (80 Qs)", baseline: 0.060185, value: 0.543651}
+    - {label: "Reused Reserved Test 3-Seed Mean All-5 (80 Qs)", baseline: 0.113704, value: 0.534597}
+    - {label: "Reused Reserved Test 3-Seed Mean Exact Parameter (28 Qs)", baseline: 0.0, value: 0.214286}
+    - {label: "Reused Reserved Test 3-Seed Mean Multi-Hop (24 Qs)", baseline: 0.180556, value: 0.416667}
+    - {label: "Reused Reserved Test 3-Seed Mean Abstention (8 Qs)", baseline: 0.0, value: 1.0}
+    - {label: "Reused Reserved Test 3-Seed Mean Citation Precision", baseline: 0.12963, value: 0.550317}
+    - {label: "Reused Reserved Test 3-Seed Mean Troubleshooting (20 Qs)", baseline: 0.258333, value: 0.491667}
+    - {label: "Reused Reserved Test 3-Seed Mean Generated Tokens", baseline: 12918.3, value: 12601.3}
+    - {label: "Reused Reserved Test 3-Seed Mean Tool Calls", baseline: 149.7, value: 210.0}
+    - {label: "Reused Reserved Test 3-Seed Mean Malformed Calls", baseline: 3.7, value: 0.0}
+    - {label: "Reused Reserved Test 3-Seed Mean Wall Time (s)", baseline: 433.3, value: 423.6}
+    - {label: "Reused Reserved Test 3-Seed Mean Tokens per Supported Answer", baseline: 1387.0, value: 261.0}
     - {label: "Live White Circle Policy Flags on Validation (91 Qs)", baseline: 14, value: 0}
     - {label: "Local Policy Flags on Validation (91 Qs)", baseline: 23, value: 0}
     - {label: "Mistral Blind Semantic Judge Factual Accuracy (90 val Qs)", baseline: 0.65, value: 0.8444}
@@ -110,7 +110,7 @@ optimization:
 finetune:
   checkpoint: "okkkk3/halo-frugal-qwen3-4b-grpo-v5"
   recipe: "project/configs/grpo-qwen3-4b-v5.yaml"
-  command: "python project/scripts/run_modal_evidence_sft.py --conversations evidence_sft_v4.jsonl --recipe project/configs/sft-qwen3-4b-evidence-v4.yaml && python project/scripts/train_grpo.py project/configs/grpo-qwen3-4b-v5.yaml"
+  command: "python project/scripts/reproduce_training.py --track ft-hf --work-dir /tmp/halo-frugal-train-qwen"
   dataset: "okkkk3/halo-frugal-open-docs"
   dataset_code: "project/scripts/scale_train_data.py"
   generated_with:
@@ -124,7 +124,7 @@ finetune:
 # 6. Best-use tracks                                                               (anything in partner_tracks)
 # ------------------------------------------------------------------------------------------------------------
 partner:
-  used: "White Circle (live POST /api/events full-trajectory verification across >7,000 GRPO rollouts + 273 audit checks, cutting live flags from 14/91 to 0/91); Firecrawl (2,026 credits crawling 22 open-licensed doc roots, 1,194 kept pages); Nebius Token Factory (moonshotai/Kimi-K3.1-Pro generating 1,922 verified training rows + 91-Q blind semantic audit); Modal (5 H100 Evidence SFT runs, 5 adapter merges, 13 parallel H100 evaluation and reproduction jobs); Lovable (interactive dual-mode public report and trajectory explorer built from project/writeup/index.html)."
+  used: "White Circle (live POST /api/events full-trajectory verification across 7,560 Qwen GRPO rollouts [1,600 for final GRPO v5; 10,760 rollouts project-wide] + 364 Qwen validation audit checks [728 checks project-wide], cutting live flags from 14/91 to 0/91); Firecrawl (1,858 logged credits for 18 open-licensed training roots [1,065 indexed pages] + 129 scraped pages / 4 site maps for 4 unseen holdout roots + 1,334 logged credits for the earlier 28-site matrix crawl); Nebius Token Factory (moonshotai/Kimi-K3.1-Pro: 88 cached writer batches generating 1,922 verified training rows + 80-Q blind semantic audit); Modal (37 distinct logged H100 app runs project-wide covering Evidence SFT, LoRA merges, parallel evals, and 3-seed cold-start HF Hub reproductions); Lovable (interactive dual-mode public showcase created via Lovable MCP and synced via GitHub, staged unpublished until final release)."
   url: ""
   video: ""
 
@@ -156,7 +156,7 @@ agents:
   - {name: "Codex", model: "GPT-6.2"}
   - {name: "Antigravity", model: "Gemini 3.1 Pro"}
 notes: "Staged privately on origin/work while developing a separate ft-mistral entry on branch work-mistral. Before cutoff: flip okkkk3/halo-frugal-qwen3-4b-grpo-v5 and okkkk3/halo-frugal-open-docs public, deploy Lovable writeup, post on X, set final_review: true, and push work to public fork."
-limitations: "Tool-free GSM8K accuracy carries an 8-point conciseness trade-off (0.94 -> 0.86) with 0/120 format bleed as direct chat replies shorten by 40%. On the harder 113-row Mistral OOD holdout, abstention recall is 91.7% (22/24) with 14/89 false abstentions and 11.7 mean turn-limit hits (vs 0/80 turn-limit hits on the reserved test split). Strict exact-parameter string equality penalizes factually valid paraphrases; blind semantic judges measure 74.4%-84.4% factual accuracy. Tuned specifically for Qwen/Qwen3-4B-Instruct-2507 on H100/H200 GPUs."
+limitations: "Tool-free GSM8K accuracy carries an -8.0 pt conciseness trade-off (0.94 -> 0.86) with 0/120 format bleed as direct chat replies shorten by 40%. On the 113-row public open holdout, strict exact-parameter match is 2.86%, abstention recall is 91.7% (22/24) with 14/89 false abstentions, and mean turn-limit hits are 11.7 (vs 0.0 on the 80-Q reused reserved test). The 80-Q reserved test split was evaluated across multiple final candidate runs (Qwen GRPO v5, Ministral GRPO v1, Ministral GRPO v2) for cross-model comparison rather than single-shot untouched use. Strict exact-parameter string equality penalizes factually valid paraphrases; blind semantic judges measure 74.4%-84.4% factual accuracy. Tuned specifically for Qwen/Qwen3-4B-Instruct-2507 on H100/H200 GPUs."
 extra:
   model: "Qwen/Qwen3-4B-Instruct-2507"
   base_revision: "cdbee75f17c01a7cc42f958dc650907174af0554"

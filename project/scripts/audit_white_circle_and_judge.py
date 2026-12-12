@@ -213,19 +213,26 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--provider", choices=("nebius", "mistral"), default="nebius")
     parser.add_argument("--judge-only", action="store_true")
+    parser.add_argument(
+        "--val-dir",
+        type=Path,
+        default=Path(os.environ.get("HALO_FRUGAL_RELEASE_DIR", str(ROOT / "project" / "artifacts" / "frozen-release"))),
+        help="Validation release directory containing val.jsonl and index/val/documents.json",
+    )
+    parser.add_argument("--raw-dir", type=Path, default=Path(os.environ.get("HALO_FRUGAL_RAW_DIR", "/tmp")))
     args = parser.parse_args()
     load_dotenv(ROOT / ".env")
 
-    val_dir = Path("/private/tmp/halo-finalization.XIn5L5/frozen-release")
+    val_dir = args.val_dir
     val_rows = {
         r["id"]: r
         for r in (json.loads(line) for line in (val_dir / "val.jsonl").read_text().splitlines() if line.strip())
     }
     pages = {d["url"]: d["markdown"] for d in json.loads((val_dir / "index/val/documents.json").read_text())}
 
-    raw_base = json.loads(Path("/tmp/evidence-sft-v2-validation-raw.json").read_text())
-    raw_sft4 = json.loads(Path("/tmp/evidence-sft-v4-validation-raw.json").read_text())
-    raw_grpo5 = json.loads(Path("/tmp/grpo-v5-validation-raw.json").read_text())
+    raw_base = json.loads((args.raw_dir / "evidence-sft-v2-validation-raw.json").read_text())
+    raw_sft4 = json.loads((args.raw_dir / "evidence-sft-v4-validation-raw.json").read_text())
+    raw_grpo5 = json.loads((args.raw_dir / "grpo-v5-validation-raw.json").read_text())
 
     models = {
         "base": [x["report"]["per_task"] for x in raw_base if x["model"] == "base"][0],
