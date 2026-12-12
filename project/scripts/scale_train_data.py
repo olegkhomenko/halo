@@ -55,7 +55,7 @@ CONFIG_PATH = ROOT / "project" / "sites_scaled_train.json"
 RAW_EXISTING = ROOT / "project" / "raw_crawl"
 RAW_SCALED = ROOT / "project" / "raw_crawl_scaled"
 ARTIFACTS_SCALED = ROOT / "project" / "artifacts" / "scaled"
-DEFAULT_RELEASE = Path("/private/tmp/halo-finalization.XIn5L5/frozen-release")
+DEFAULT_RELEASE = Path(os.environ.get("HALO_FRUGAL_RELEASE_DIR", str(ROOT / "project" / "artifacts" / "frozen-release")))
 MAX_CREDITS = 3500
 
 

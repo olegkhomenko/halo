@@ -6,7 +6,12 @@
 #   - Looser token_budget (190 vs 130) and gentler extra_call_penalty (0.02 vs 0.04) with
 #     multihop_call_budget=3 and exempt_offset_calls=true so multi-hop and offset scrolls are not penalized.
 
+# Note: `/outputs/...` paths below reflect the original HF Jobs bucket mount. For clean-checkout
+# single-node reproduction, `python project/scripts/reproduce_training.py --track ft-mistral`
+# rewrites all paths to `--work-dir` and downloads the verified dataset + index from HF Hub.
+
 model_name_or_path: /outputs/ministral3-sft-v1-merged
+seed: 42
 attn_implementation: flash_attention_2
 use_liger_kernel: false
 

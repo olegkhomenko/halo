@@ -22,6 +22,56 @@ CACHE = Path("/mnt/halo")
 MINISTRAL_BASE_REL = "hf/hub/models--mistralai--Ministral-3-8B-Instruct-2512-BF16/snapshots/fb3313d27dd71163eb24636a1845883489b542f2"
 
 
+def summarize_pareto_report(
+    label: str,
+    budget: int,
+    seed: int,
+    hardware: str,
+    report: dict,
+) -> dict:
+    """Summarize one score_split report with accurate per-task supported and turn-limit counts."""
+    sel3 = (
+        report["exact_parameter"]
+        + report["multi_hop"]
+        + report["abstention_accuracy"]
+    ) / 3.0
+    all5 = (
+        report["exact_parameter"]
+        + report["multi_hop"]
+        + report["abstention_accuracy"]
+        + report["citation_precision"]
+        + report["troubleshooting"]
+    ) / 5.0
+    per_task = report.get("per_task") or []
+    supported = sum(
+        1 for row in per_task if row.get("question_type") != "abstention" and row.get("supported_urls")
+    )
+    turn_limit_hits = sum(
+        1 for row in per_task if row.get("budget_outcome") not in ("completed", "answered")
+    )
+    total_tokens = int(report["total_tokens"])
+    return {
+        "model": label,
+        "max_rounds": int(budget),
+        "seed": int(seed),
+        "hardware": hardware,
+        "sel3_mean": round(sel3, 6),
+        "all5_mean": round(all5, 6),
+        "exact_parameter": report["exact_parameter"],
+        "multi_hop": report["multi_hop"],
+        "abstention_accuracy": report["abstention_accuracy"],
+        "citation_precision": report["citation_precision"],
+        "troubleshooting": report["troubleshooting"],
+        "total_tokens": total_tokens,
+        "tool_calls": report["tool_calls"],
+        "malformed_calls": report["malformed_calls"],
+        "turn_limit_hits": int(turn_limit_hits),
+        "supported_answers": int(supported),
+        "tokens_per_supported": round(total_tokens / supported, 1) if supported else None,
+        "wall_time_s": round(report["wall_time_s"], 2),
+    }
+
+
 def eval_budget_sweep_remote(
     label: str,
     checkpoint_path: str,
@@ -54,45 +104,13 @@ def eval_budget_sweep_remote(
                 completer=completer,
             )
             hardware = completer.hardware()
-            sel3 = (
-                report["exact_parameter"]
-                + report["multi_hop"]
-                + report["abstention_accuracy"]
-            ) / 3.0
-            all5 = (
-                report["exact_parameter"]
-                + report["multi_hop"]
-                + report["abstention_accuracy"]
-                + report["citation_precision"]
-                + report["troubleshooting"]
-            ) / 5.0
-            qcost = report.get("quality_versus_cost") or {}
-            rows.append(
-                {
-                    "model": label,
-                    "max_rounds": int(budget),
-                    "seed": int(seed),
-                    "hardware": hardware,
-                    "sel3_mean": round(sel3, 6),
-                    "all5_mean": round(all5, 6),
-                    "exact_parameter": report["exact_parameter"],
-                    "multi_hop": report["multi_hop"],
-                    "abstention_accuracy": report["abstention_accuracy"],
-                    "citation_precision": report["citation_precision"],
-                    "troubleshooting": report["troubleshooting"],
-                    "total_tokens": report["total_tokens"],
-                    "tool_calls": report["tool_calls"],
-                    "malformed_calls": report["malformed_calls"],
-                    "turn_limit_hits": report.get("summary_counts", {}).get("turn_limit", 0),
-                    "supported_answers": qcost.get("supported_answers", 0),
-                    "tokens_per_supported": qcost.get("tokens_per_supported_answer"),
-                    "wall_time_s": round(report["wall_time_s"], 2),
-                }
-            )
+            summary = summarize_pareto_report(label, budget, seed, hardware, report)
+            rows.append(summary)
             print(
-                f"[{label}] max_rounds={budget}: sel3={sel3:.4f} all5={all5:.4f} "
-                f"tok={report['total_tokens']} calls={report['tool_calls']} "
-                f"tlim={rows[-1]['turn_limit_hits']} wall={report['wall_time_s']:.1f}s",
+                f"[{label}] max_rounds={budget}: sel3={summary['sel3_mean']:.4f} all5={summary['all5_mean']:.4f} "
+                f"tok={summary['total_tokens']} calls={summary['tool_calls']} "
+                f"sup={summary['supported_answers']} tlim={summary['turn_limit_hits']} "
+                f"wall={summary['wall_time_s']:.1f}s",
                 flush=True,
             )
     finally:

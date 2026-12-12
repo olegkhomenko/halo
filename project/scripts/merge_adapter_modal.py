@@ -71,12 +71,14 @@ def merge_and_sync(
         raise RuntimeError(f"merged checkpoint at {output_dir} is incomplete: {sorted(files)}")
     if bucket_dest:
         subprocess.run(["hf", "buckets", "sync", str(output_dir), bucket_dest], check=True)
+    adapter_cfg = json.loads((adapter_dir / "adapter_config.json").read_text(encoding="utf-8"))
+    resolved_base_id = str(CACHE / base_dir_rel) if base_dir_rel else str(adapter_cfg.get("base_model_name_or_path", BASE_MODEL["id"]))
     return {
         "adapter_dir": str(adapter_dir),
         "base_dir_rel": base_dir_rel,
         "merged_dir": str(output_dir),
         "bucket_dest": bucket_dest,
-        "base_model": BASE_MODEL,
+        "base_model": {"id": resolved_base_id, "revision": base_revision},
         "files": files,
     }
 

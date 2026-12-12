@@ -139,8 +139,17 @@ def main() -> int:
         parser.error("supply an existing conversation file, an existing recipe, and a new receipt path")
     digest = hashlib.sha256(args.conversations.read_bytes()).hexdigest()
     if args.dry_run:
-        print(json.dumps({"inputs": [str(args.conversations), str(args.recipe)], "training_sha256": digest,
-                          "base_model": BASE_MODEL, "checkpoint": str(OUTPUTS / args.run_id / "checkpoint-100")}, indent=2))
+        import yaml  # noqa: PLC0415
+
+        recipe_data = yaml.safe_load(args.recipe.read_bytes())
+        max_steps = int(recipe_data.get("max_steps", 100))
+        print(json.dumps({
+            "inputs": [str(args.conversations), str(args.recipe)],
+            "training_sha256": digest,
+            "training_seed": 42,
+            "base_model": {"id": args.base_model_id, "revision": args.base_revision},
+            "checkpoint": str(OUTPUTS / args.run_id / f"checkpoint-{max_steps}"),
+        }, indent=2))
         return 0
 
     import modal  # noqa: PLC0415
