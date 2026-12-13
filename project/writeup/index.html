@@ -791,8 +791,8 @@
       <div class="kpi-grid">
         <div class="kpi">
           <div class="kpi-label">
-            <span>Locked Test Accuracy</span>
-            <button type="button" class="tip-btn" aria-label="Locked test details" data-tip="Selection-3 Mean (Exact Parameter + Multi-Hop + Abstention) across 3 paired seeds (0, 1, 2) on 80 unseen reserved test questions spanning Adyen, Convex, PostHog, and Qdrant. All-5 Mean rose from 11.37% to 53.46% (4.70x).">i</button>
+            <span>Reused reserved test</span>
+            <button type="button" class="tip-btn" aria-label="Locked test details" data-tip="Selection-3 Mean (Exact Parameter + Multi-Hop + Abstention) across 3 paired seeds (0, 1, 2) on 80 reused reserved questions spanning Adyen, Convex, PostHog, and Qdrant. All-5 Mean rose from 11.37% to 53.46% (4.70x).">i</button>
           </div>
           <div class="kpi-value good">54.37%</div>
           <div class="kpi-sub">Up from 6.02% &middot; <strong>9.03&times; base</strong></div>
@@ -801,10 +801,10 @@
         <div class="kpi">
           <div class="kpi-label">
             <span class="ico-inline"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-mistral" /></svg> Fresh Holdout (Mistral)</span>
-            <button type="button" class="tip-btn" aria-label="Mistral holdout details" data-tip="113 unseen questions written by mistral-large-2512 on 4 open-licensed sites (httpx, Click, pytest, Caddy) with zero overlap with training or validation. Proves generalization outside the Kimi training writer.">i</button>
+            <button type="button" class="tip-btn" aria-label="Mistral holdout details" data-tip="Three paired seeds on 113 questions from HTTPX, Click, pytest and Caddy. The detailed table shows a separate seed-0 run.">i</button>
           </div>
-          <div class="kpi-value good">37.55%</div>
-          <div class="kpi-sub">Up from 1.69% &middot; <strong>22.2&times; base</strong>, 21% fewer tokens</div>
+          <div class="kpi-value good">38.67%</div>
+          <div class="kpi-sub">Up from 1.69% &middot; <strong>three-seed mean</strong>, 21.3% fewer tokens</div>
         </div>
 
         <div class="kpi">
@@ -970,18 +970,18 @@
 
           <!-- Citation Precision -->
           <polyline fill="none" stroke="#748ffc" stroke-width="2" stroke-dasharray="5 4"
-            points="95,188 232,156 369,117 506,96 643,76 780,69 917,58" />
+            points="95,213 232,74 369,65 506,70 643,70 780,70 917,76" />
           <!-- All-5 Mean -->
           <polyline fill="none" stroke="#74c0fc" stroke-width="2.5"
-            points="95,229 232,190 369,155 506,120 643,100 780,91 917,87" />
+            points="95,229 232,168 369,149 506,120 643,100 780,91 917,87" />
           <!-- Sel3 Mean -->
           <polyline fill="none" stroke="#69db7c" stroke-width="3.2"
-            points="95,234 232,198 369,159 506,108 643,94 780,84 917,75" />
+            points="95,234 232,183 369,159 506,108 643,94 780,84 917,75" />
 
           <!-- Sel3 points -->
           <g fill="#69db7c">
             <circle cx="95" cy="234" r="4.5" />
-            <circle cx="232" cy="198" r="4.5" />
+            <circle cx="232" cy="183" r="4.5" />
             <circle cx="369" cy="159" r="4.5" />
             <circle cx="506" cy="108" r="4.5" />
             <circle cx="643" cy="94" r="4.5" />
@@ -990,7 +990,7 @@
           </g>
           <g fill="#69db7c" font-size="11.5" font-weight="700" text-anchor="middle" font-family="var(--sans)">
             <text x="95" y="222">6.4%</text>
-            <text x="232" y="186">18.3%</text>
+            <text x="232" y="171">23.4%</text>
             <text x="369" y="147">31.2%</text>
             <text x="506" y="95">48.4%</text>
             <text x="643" y="82">53.0%</text>
@@ -1024,51 +1024,11 @@
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>Base</td>
-              <td>Untrained <code>Qwen3-4B-Instruct-2507</code></td>
-              <td class="num">6.38%</td>
-              <td class="num">8.06%</td>
-              <td class="num">0.0%</td>
-              <td class="num">0.0%</td>
-              <td class="num">174</td>
-            </tr>
-            <tr>
-              <td>SFT v2</td>
-              <td>Initial multi-turn docs SFT (487 traces)</td>
-              <td class="num">31.18%</td>
-              <td class="num">32.51%</td>
-              <td class="num">0.0%</td>
-              <td class="num">75.0%</td>
-              <td class="num">257</td>
-            </tr>
-            <tr>
-              <td>SFT v3</td>
-              <td>Scaled to 18 open-licensed sites (1,598 traces)</td>
-              <td class="num">48.38%</td>
-              <td class="num">44.37%</td>
-              <td class="num">11.4%</td>
-              <td class="num">100.0%</td>
-              <td class="num">259</td>
-            </tr>
-            <tr>
-              <td>SFT v4</td>
-              <td>Added verbatim <code>Evidence:</code> quotes + page pivots</td>
-              <td class="num">52.99%</td>
-              <td class="num">51.14%</td>
-              <td class="num">11.4%</td>
-              <td class="num">100.0%</td>
-              <td class="num">260</td>
-            </tr>
-            <tr class="highlight">
-              <td>GRPO v5 (step 75)</td>
-              <td>Online RL + White Circle + reward loophole fix</td>
-              <td class="num val-good">59.27%</td>
-              <td class="num val-good">55.43%</td>
-              <td class="num val-good">22.9%</td>
-              <td class="num val-good">100.0%</td>
-              <td class="num val-good">232</td>
-            </tr>
+                <tr><td>Base</td><td>Untrained Qwen3-4B-Instruct-2507</td><td class="num">6.38%</td><td class="num">8.07%</td><td class="num">0.00%</td><td class="num">0.00%</td><td class="num">166</td></tr>
+                <tr><td>SFT v2 s50</td><td>Evidence training on 151 conversations</td><td class="num">31.18%</td><td class="num">34.73%</td><td class="num">11.43%</td><td class="num">50.00%</td><td class="num">262</td></tr>
+                <tr><td>SFT v3 s200</td><td>Scaled to 18 sites and 1,598 conversations</td><td class="num">48.38%</td><td class="num">44.37%</td><td class="num">14.29%</td><td class="num">100.00%</td><td class="num">256</td></tr>
+                <tr><td>SFT v4 s200</td><td>Added verbatim evidence and page pivots</td><td class="num">52.99%</td><td class="num">51.14%</td><td class="num">11.43%</td><td class="num">100.00%</td><td class="num">260</td></tr>
+                <tr class="highlight"><td>GRPO v5 s75</td><td>Online RL and White Circle checks</td><td class="num">59.27%</td><td class="num">55.43%</td><td class="num">22.86%</td><td class="num">100.00%</td><td class="num">232</td></tr>
           </tbody>
         </table>
       </div>
@@ -1093,13 +1053,13 @@
                 </tr>
               </thead>
               <tbody>
-                <tr><td>Base</td><td class="num">6.38%</td><td class="num">8.06%</td><td class="num">0.00%</td><td class="num">19.14%</td><td class="num">0.0%</td><td class="num">21.74%</td><td class="num">16.67%</td><td class="num">13,768</td><td class="num">174</td></tr>
-                <tr><td>SFT v1</td><td class="num">18.30%</td><td class="num">21.15%</td><td class="num">0.00%</td><td class="num">17.39%</td><td class="num">37.5%</td><td class="num">32.45%</td><td class="num">18.42%</td><td class="num">13,777</td><td class="num">223</td></tr>
-                <tr><td>SFT v2</td><td class="num">31.18%</td><td class="num">32.51%</td><td class="num">0.00%</td><td class="num">18.54%</td><td class="num">75.0%</td><td class="num">45.36%</td><td class="num">23.66%</td><td class="num">15,436</td><td class="num">257</td></tr>
-                <tr><td>SFT v3</td><td class="num">48.38%</td><td class="num">44.37%</td><td class="num">11.43%</td><td class="num">30.86%</td><td class="num">100.0%</td><td class="num">52.27%</td><td class="num">15.87%</td><td class="num">14,087</td><td class="num">259</td></tr>
-                <tr><td>SFT v4</td><td class="num">52.99%</td><td class="num">51.14%</td><td class="num">11.43%</td><td class="num">47.53%</td><td class="num">100.0%</td><td class="num">58.93%</td><td class="num">35.71%</td><td class="num">14,768</td><td class="num">260</td></tr>
-                <tr><td>GRPO v4b s25</td><td class="num">56.41%</td><td class="num">54.15%</td><td class="num">14.29%</td><td class="num">54.94%</td><td class="num">100.0%</td><td class="num">61.31%</td><td class="num">40.24%</td><td class="num">14,507</td><td class="num">251</td></tr>
-                <tr class="highlight"><td>GRPO v5 s75</td><td class="num val-good">59.27%</td><td class="num val-good">55.43%</td><td class="num val-good">22.86%</td><td class="num val-good">54.94%</td><td class="num val-good">100.0%</td><td class="num val-good">64.86%</td><td class="num val-good">34.52%</td><td class="num">13,816</td><td class="num val-good">232</td></tr>
+                <tr><td>Base</td><td class="num">6.38%</td><td class="num">8.07%</td><td class="num">0.00%</td><td class="num">19.14%</td><td class="num">0.00%</td><td class="num">13.25%</td><td class="num">7.94%</td><td class="num">13,768</td><td class="num">166</td></tr>
+                <tr><td>SFT v1</td><td class="num">23.38%</td><td class="num">28.50%</td><td class="num">8.57%</td><td class="num">24.07%</td><td class="num">37.50%</td><td class="num">59.64%</td><td class="num">12.70%</td><td class="num">12,661</td><td class="num">223</td></tr>
+                <tr><td>SFT v2 s50</td><td class="num">31.18%</td><td class="num">34.73%</td><td class="num">11.43%</td><td class="num">32.10%</td><td class="num">50.00%</td><td class="num">62.65%</td><td class="num">17.46%</td><td class="num">14,288</td><td class="num">262</td></tr>
+                <tr><td>SFT v3 s200</td><td class="num">48.38%</td><td class="num">44.37%</td><td class="num">14.29%</td><td class="num">30.86%</td><td class="num">100.00%</td><td class="num">60.84%</td><td class="num">15.87%</td><td class="num">13,707</td><td class="num">256</td></tr>
+                <tr><td>SFT v4 s200</td><td class="num">52.99%</td><td class="num">51.14%</td><td class="num">11.43%</td><td class="num">47.53%</td><td class="num">100.00%</td><td class="num">61.02%</td><td class="num">35.71%</td><td class="num">14,747</td><td class="num">260</td></tr>
+                <tr><td>GRPO v4b s25</td><td class="num">56.41%</td><td class="num">54.15%</td><td class="num">14.29%</td><td class="num">54.94%</td><td class="num">100.00%</td><td class="num">61.06%</td><td class="num">40.48%</td><td class="num">14,994</td><td class="num">239</td></tr>
+                <tr class="highlight"><td>GRPO v5 s75</td><td class="num">59.27%</td><td class="num">55.43%</td><td class="num">22.86%</td><td class="num">54.94%</td><td class="num">100.00%</td><td class="num">58.86%</td><td class="num">40.48%</td><td class="num">14,727</td><td class="num">232</td></tr>
               </tbody>
             </table>
           </div>
@@ -1109,20 +1069,20 @@
 
     <!-- SLIDE 4: LOCKED TEST -->
     <section class="slide" id="locked-test">
-      <div class="eyebrow"><span class="pill">Final Locked Test</span><span>80 reserved unseen questions &middot; 3 paired seeds</span></div>
+      <div class="eyebrow"><span class="pill">Reused reserved test</span><span>80 reserved questions &middot; 3 paired seeds</span></div>
       <h2>
-        9.03&times; higher accuracy, fewer tokens, and faster runtime
-        <button type="button" class="tip-btn" aria-label="Locked test run details" data-tip="Modal 3x H100 run ap-hC0n1fF867RMKbqS1Y9zUn (14m 51s). Paired Base vs grpo-v5-step75-merged across seeds 0, 1, 2 on 80 unseen questions spanning Adyen, Convex, PostHog, and Qdrant. Saved in project/artifacts/eval/locked-test-grpo-v5-results.json.">i</button>
+        Selection-3 rose from 6.02% to 54.37%
+        <button type="button" class="tip-btn" aria-label="Locked test run details" data-tip="Modal 3x H100 run ap-hC0n1fF867RMKbqS1Y9zUn (14m 51s). Paired Base vs grpo-v5-step75-merged across seeds 0, 1, 2 on 80 reserved questions spanning Adyen, Convex, PostHog, and Qdrant. Saved in project/artifacts/eval/locked-test-grpo-v5-results.json.">i</button>
       </h2>
       <p class="lead">
-        On completely unseen documentation sites never touched during development, our model won every single metric across all three seeds.
+        We reused these four sites across Qwen and Ministral candidates. Selection-3 rose from 6.02% to 54.37%. Tool calls also rose, from 149.7 to 210.0 per run.
       </p>
 
       <div class="table-wrapper">
         <table>
           <thead>
             <tr>
-              <th>Metric (3-Seed Mean on 80 Unseen Qs)</th>
+              <th>Metric (3-Seed Mean on 80 Reused Qs)</th>
               <th class="num">Base Model</th>
               <th class="num">GRPO v5 (Final)</th>
               <th class="num">Gain</th>
@@ -1232,15 +1192,15 @@
     <!-- SLIDE 5: MISTRAL OPEN HOLDOUT -->
     <section class="slide" id="fresh-holdout">
       <div class="eyebrow">
-        <span class="pill">Zero-Bias Stress Test</span>
+        <span class="pill">Separate seed-0 comparison</span>
         <span class="ico-inline"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-mistral" /></svg> 113 open-licensed questions written by Mistral</span>
       </div>
       <h2>
-        Does it overfit to one question writer? No: 22.2&times; base on Mistral docs
+        How well does Qwen transfer to new documentation?
         <button type="button" class="tip-btn" aria-label="Fresh holdout details" data-tip="Built 113 unseen Qs from 129 freshly crawled pages across httpx (BSD-3), Click (BSD-3), pytest (MIT), and Caddy (Apache-2.0) authored by mistral-large-2512 (zero Kimi involvement). Modal 3x H100 run ap-Pt1jm2s53CEjKAd5G19It0. Publicly redistributable for exact judge reruns.">i</button>
       </h2>
       <p class="lead">
-        Because Kimi wrote our training questions, we built a second brand-new benchmark written by <strong>Mistral</strong> on four unseen open-source tools (<code>httpx</code>, <code>Click</code>, <code>pytest</code>, <code>Caddy</code>).
+        The three-seed Hub comparison scored 1.69% for the base and 38.67% for GRPO v5. The earlier seed-0 run below compared all three stages using questions by Mistral about four tools (<code>httpx</code>, <code>Click</code>, <code>pytest</code>, <code>Caddy</code>).
       </p>
 
       <div class="table-wrapper">
@@ -1263,16 +1223,16 @@
               <td class="num">2.00%</td>
               <td class="num val-bad">0.0% (0/24)</td>
               <td class="num">22,328</td>
-              <td class="num">220 / 61</td>
-              <td class="num">10</td>
+              <td class="num">208 / 0</td>
+              <td class="num">0</td>
             </tr>
             <tr>
               <td>SFT v4 (no RL)</td>
               <td class="num">34.71%</td>
               <td class="num">32.39%</td>
-              <td class="num">79.2% (19/24)</td>
+              <td class="num">87.5% (21/24)</td>
               <td class="num">17,607</td>
-              <td class="num">469 / 118</td>
+              <td class="num">340 / 76</td>
               <td class="num val-bad">24</td>
             </tr>
             <tr class="highlight">
@@ -1281,7 +1241,7 @@
               <td class="num val-good">34.71% (17.4&times;)</td>
               <td class="num val-good">91.7% (22/24)</td>
               <td class="num val-good">17,611 (&minus;21%)</td>
-              <td class="num val-good">440 / 91</td>
+              <td class="num val-good">311 / 49</td>
               <td class="num val-good">12 (&minus;50%)</td>
             </tr>
           </tbody>
@@ -1290,8 +1250,8 @@
 
       <div class="grid-2">
         <div class="card">
-          <h3>RL beats pure SFT out-of-distribution</h3>
-          <p style="margin:0;">On brand-new sites and a different question writer, GRPO v5 beat SFT v4 on accuracy (<strong>+2.84 pts Sel3</strong>), cut <strong>29 tool calls</strong>, cut <strong>27 scrolls</strong>, and halved turn-limit stalls (<strong>24 to 12</strong>).</p>
+          <h3>GRPO improved the score and doubled false refusals</h3>
+          <p style="margin:0;">On brand-new sites and a different question writer, GRPO v5 beat SFT v4 on accuracy (<strong>+2.84 pts Sel3</strong>), cut <strong>29 tool calls</strong>, cut <strong>27 scrolls</strong>, and halved turn-limit stalls (<strong>24 to 12</strong>). False refusals rose from 7 to 14 on 89 answerable questions.</p>
         </div>
         <div class="card">
           <h3>28.6&times; leaner per supported answer</h3>
@@ -1344,9 +1304,9 @@
           <h3>
             <span class="ico-pair"><svg class="brand-ico" aria-hidden="true"><use href="#ico-mistral" /></svg><svg class="brand-ico" aria-hidden="true"><use href="#ico-nebius" /></svg></span>
             Two Blind Semantic Judges
-            <button type="button" class="tip-btn" aria-label="Blind judge details" data-tip="Models were anonymized as Model A/B/C and scored against ground-truth docs by two independent model families: mistral-large-2512 (90/91 val Qs, grpo-v5-mistral-semantic-judge.json) and moonshotai/Kimi-K3.1-Pro (91/91 val Qs).">i</button>
+            <button type="button" class="tip-btn" aria-label="Blind judge details" data-tip="Models were anonymized as Model A/B/C and scored against ground-truth docs by two independent model families: mistral-large-2512 (90/91 val Qs, grpo-v5-mistral-semantic-judge.json) and moonshotai/Kimi-K3.1-Pro (80/91 val Qs).">i</button>
           </h3>
-          <p>Both Mistral and Kimi judges ranked GRPO v5 highest on factual accuracy and grounding.</p>
+          <p>Mistral scored GRPO v5 highest. Kimi gave SFT v4 and GRPO v5 equal average scores for factual accuracy and grounding.</p>
           <div style="margin-top: 0.9rem;">
             <div class="meter-row">
               <span>Mistral &middot; Base</span>
@@ -1611,7 +1571,7 @@ Sources: (5 unrelated URLs)</pre>
           <h3>Reproduce in one command</h3>
           <p style="margin-bottom:0.5rem;">
             <strong>Model:</strong> <code>okkkk3/halo-frugal-qwen3-4b-grpo-v5</code><br />
-            <strong>Open Dataset:</strong> <code>okkkk3/halo-frugal-open-docs</code> (112 offline unit tests)
+            <strong>Open Dataset:</strong> <code>okkkk3/halo-frugal-open-docs</code>
           </p>
           <pre class="cmd"># Evaluate Base vs GRPO v5 on the 113-row public Mistral holdout (1 GPU)
 python project/scripts/reproduce_public_eval.py --compare-base --seed 0
@@ -1620,7 +1580,10 @@ python project/scripts/reproduce_public_eval.py --compare-base --seed 0
 python project/scripts/reproduce_public_eval.py \
   --checkpoint okkkk3/halo-frugal-qwen3-4b-grpo-v5 --seed 0
 
-# Run all 112 offline unit tests
+# Preview training on the Docker host without credentials
+python project/scripts/reproduce_training.py --track ft-hf --work-dir /tmp/halo-frugal-train-qwen --no-white-circle --dry-run
+
+# Run the offline tests
 PYTHONPATH=project/src python3.12 -m unittest discover -s project/tests -p 'test_*.py'</pre>
         </div>
 
