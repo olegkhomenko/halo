@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Halo-Frugal (ft-mistral) — Teaching Ministral-3-8B to Search, Verify, Quote, and Abstain</title>
+  <title>Halo-Frugal · Archived Ministral GRPO v1 report</title>
   <style>
     :root {
       --bg: #000000;
@@ -777,7 +777,10 @@
         <span class="ico-inline"><svg class="brand-ico sm" aria-hidden="true"><use href="#ico-mistral" /></svg> Base: <code>Ministral-3-8B-Instruct-2512-BF16</code></span>
         <span>Team lead: <code>@olegkhomenko</code></span>
       </div>
-      <h1>Halo-Frugal: Teaching Ministral-3-8B to Search, Verify, Quote, and Abstain</h1>
+      <h1>Halo-Frugal · Archived Ministral GRPO v1 report</h1>
+      <p>This report covers GRPO v1, step 25. The
+        <a style="color:var(--green)" href="../../competition/SUBMISSION.md">current submission</a>
+        uses GRPO v2, step 50.</p>
       <p class="lead">
         Out of the box, <strong>Ministral-3-8B</strong> loops into turn limits on multi-turn docs lookup and never abstains when an answer is missing. We post-trained it inside Halo 1.3.0 with Evidence SFT and online White Circle GRPO. It scores <strong>13.6&times; higher</strong> on locked test and <strong>51&times; higher</strong> on open holdout &mdash; with <strong>zero turn-limit crashes</strong>, <strong>fewer tool calls</strong>, and <strong>23&ndash;28% faster runtime</strong>.
       </p>

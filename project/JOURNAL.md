@@ -534,3 +534,25 @@ Key highlights:
    - **Kimi Blind Judge (`91/91` Qs, `0` errors):** Factual `65.4% -> 81.3%`, Grounded `61.5% -> 82.4%` (`30` wins / `51` ties).
 5. **16-Point Test-Time Tool-Budget Pareto Frontier (`ministral3-budget-pareto.json`, `max_rounds ∈ {2, 3, 4, 6}` on 113-Q open holdout):**
    - Base stays near `0%` even at `max_rounds=6` (`0.72%`, burning `31.3k` tokens / `411` calls); SFT v1 saturates at `43.26%` (`4 -> 6` adds `+1,034` tok for `+0.0` gain); GRPO v1 dominates tight 3-round budgets (`42.03%`, `+7.05 pts` over SFT) and stops cleanly at 4 rounds (`45.17%`, `0` extra calls at 6); **GRPO v2 is the only model that continues scaling with test-time turns (`46.38% -> 47.11%` Sel3, `31.88% -> 34.06%` Multi-Hop from 4 → 6 rounds for just `+3` extra calls)**.
+
+## 2026-12-13 · Ministral v2 follow-up
+
+The [paired holdout results](artifacts/eval/ministral3-v2-public-holdout-3seed-reproduce.json)
+remain the headline. The SFT-only holdout run used seed 0. A matched comparison in the
+[budget sweep](artifacts/eval/ministral3-budget-pareto.json) at seed 0 and four rounds gives
+0.432557 for SFT and 0.463820 for GRPO v2. In the separate three-seed comparison of base
+and v2, the respective means were 0.002415 and 0.467040. The earlier
+[standalone report](writeup/index.html) describes v1.
+
+[Follow-up diagnostics](artifacts/eval/ministral3-v2-diagnostics.json) showed that quoting a
+phrase could cause v2 to refuse after opening the right page. On 24 answerable synthetic
+pairs it refused 0 plain and 21 quoted prompts. On 12 answerable documentation pairs it
+refused 4 plain and 10 quoted prompts. The development scorer also missed valid prose,
+so these counts describe refusals only. A separate frozen tool-free run found 7 chat
+responses with tool markers and a 7-point math decline. The original run recorded no
+format flags and a 5-point decline. It lacked prompt hashes, so we report both.
+
+Eight more Modal apps covered the synthetic check, a supervised training experiment,
+three merges and three development evaluation jobs. No experimental checkpoint met
+the predeclared selection criteria. We retained GRPO v2 step 50 and did not evaluate
+those experimental checkpoints on the reserved split.

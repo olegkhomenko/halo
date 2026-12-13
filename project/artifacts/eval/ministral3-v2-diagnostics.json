@@ -1,0 +1,109 @@
+{
+  "scope": "Follow-up diagnostics only. The reported holdout and checkpoint choice are unchanged.",
+  "seed": 0,
+  "checkpoint": "okkkk3/halo-frugal-ministral3-8b-grpo-v2",
+  "revision": "53872e65ed6a94922856f5e6eb8f273fcde4a059",
+  "synthetic": {
+    "method": "For each fictional product, change only quotation marks within each evidence condition. All runs opened the target page. Count refusals separately from exact answer formatting.",
+    "source_sha256": "a041f8de23ea8a69b029bb33763c9f2a063e45bb2dd71c7f5e8639388a918871",
+    "script_sha256": "a6501344da11bfe09d1dda627a1ade0f879cdffb80a42bae6a30ec0549da716f",
+    "groups": {
+      "answerable": {
+        "pairs": 24,
+        "plain_refusals": 0,
+        "quoted_refusals": 21,
+        "only_quoted_refused": 21,
+        "only_plain_refused": 0
+      },
+      "unanswerable": {
+        "pairs": 24,
+        "plain_refusals": 24,
+        "quoted_refusals": 24,
+        "only_quoted_refused": 0,
+        "only_plain_refused": 0
+      }
+    }
+  },
+  "development": {
+    "method": "Paired plain and quoted prompts from Render, Polars and Adapty, grouped by source fact. Questions with and without supporting evidence are counted separately.",
+    "questions_sha256": "857ccf1d3b8cf261b3ed225c544b0f9e4309671cd2dd0baa42864bbda32f5b55",
+    "base": {
+      "answerable": {
+        "pairs": 12,
+        "plain_refusals": 0,
+        "quoted_refusals": 0,
+        "only_quoted_refused": 0,
+        "only_plain_refused": 0
+      },
+      "unanswerable": {
+        "pairs": 12,
+        "plain_refusals": 0,
+        "quoted_refusals": 0,
+        "only_quoted_refused": 0,
+        "only_plain_refused": 0
+      }
+    },
+    "v2": {
+      "answerable": {
+        "pairs": 12,
+        "plain_refusals": 4,
+        "quoted_refusals": 10,
+        "only_quoted_refused": 6,
+        "only_plain_refused": 0
+      },
+      "unanswerable": {
+        "pairs": 12,
+        "plain_refusals": 12,
+        "quoted_refusals": 12,
+        "only_quoted_refused": 0,
+        "only_plain_refused": 0
+      }
+    }
+  },
+  "tool_free": {
+    "method": "Identical frozen prompts for base and v2. Math uses the numeric answer following #### or the final number. A format flag counts a response with tool syntax, a Sources or Evidence heading, or the documentation refusal phrase.",
+    "caveat": "The original audit had no prompt hashes. Differences between the two audits cannot be attributed to a model change.",
+    "prompt_set_sha256": {
+      "gsm8k": "cf53564432fb7cfecc42d9ceb3cefe3d9629c798e5410610786c65e868e8ef0e",
+      "chat": "d79b30d8f1f8b73150d02b9deaeb2f688a2328c1832e14b78851fcd7e4288178"
+    },
+    "base": {
+      "gsm8k_total": 100,
+      "gsm8k_correct": 92,
+      "chat_total": 20,
+      "format_flags_by_id": {
+        "gsm8k": [],
+        "chat": []
+      }
+    },
+    "v2": {
+      "gsm8k_total": 100,
+      "gsm8k_correct": 85,
+      "chat_total": 20,
+      "format_flags_by_id": {
+        "gsm8k": [],
+        "chat": [
+          "chat_000",
+          "chat_003",
+          "chat_007",
+          "chat_013",
+          "chat_015",
+          "chat_018",
+          "chat_019"
+        ]
+      }
+    }
+  },
+  "source_report_sha256": {
+    "base": {
+      "dev": "f20ea03c7558864c9163f344e9a81a025f3a02b01a0fbc474bd1d3974d2535c9",
+      "gsm8k": "967780824c7d16c34393405d8e755f8adfc1e993f1d2e0a43dbd23611d99905b",
+      "chat": "57b2062b0384940838ea4b278c949c072277179ab3b995e79bffaa078d118a26"
+    },
+    "v2": {
+      "dev": "ae760ea3b9ba6288f03abed2a19e570e5fc22ebeaefe36d0ff0dc989cda64718",
+      "gsm8k": "85e0ec12795b3cb04edc596941fce7d73d2fb5eff05f88d38c28deaac3b3cffe",
+      "chat": "90a0ba4d779d9989239d771680fc0d851e505b609f56bc2b3d170358d41e5333"
+    }
+  }
+}
