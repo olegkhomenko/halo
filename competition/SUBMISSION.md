@@ -5,6 +5,8 @@
 - Base: `Qwen/Qwen3-4B-Instruct-2507`
 - Checkpoint: `okkkk3/halo-frugal-qwen3-4b-grpo-v5`
 
+[Public report and examples](https://whitecircle-hackathon.lovable.app/qwen)
+
 ## What changed and why
 
 The base model often answered without checking the documentation. We trained a LoRA
@@ -27,7 +29,10 @@ exact parameter, multi-hop and abstention scores with equal weight.
 | Tool calls | 208 | 310.7 |
 | Turn-limit hits | 0 | 11.7 |
 
-Most of the gain came from abstention. Exact parameter accuracy remained 2.86%.
+The [public rerun](../project/artifacts/eval/public-release-seed0-comparison.json) matched
+all five seed-0 quality scores. Token counts varied. Most of the gain came from strict refusals.
+Quoted phrases appeared in every unsupported prompt and no supported prompt.
+Exact parameter accuracy remained 2.86%.
 In a [separate seed-0 comparison](../project/artifacts/eval/fresh-holdout-mistral-validation.json),
 SFT scored 0.347084 and GRPO scored 0.375466. False refusals rose from 7 to 14
 on 89 answerable questions. Tool-free GSM8K accuracy fell from 94% to 86%.
