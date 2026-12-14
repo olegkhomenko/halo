@@ -7,7 +7,7 @@
 - Model: `mistralai/Ministral-3-8B-Instruct-2512-BF16`
 - Checkpoint: `okkkk3/halo-frugal-ministral3-8b-grpo-v2`
 
-[Public report and examples](https://whitecircle-hackathon.lovable.app/ministral)
+[Public report and examples](https://whitecircle-hackathon.lovable.app/ministral) · [Post on X](https://x.com/olegkhomenko_/status/2132380833650454595)
 
 ## What changed and why
 

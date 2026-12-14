@@ -130,7 +130,7 @@ finetune:
     - "mistral: mistral-large-2512"
   eval_command: "python project/scripts/reproduce_public_eval.py --checkpoint okkkk3/halo-frugal-ministral3-8b-grpo-v2 --seed 0"
   eval_data: "https://huggingface.co/datasets/okkkk3/halo-frugal-open-docs/tree/main/eval/fresh_holdout"
-  post: ""
+  post: "https://x.com/olegkhomenko_/status/2132380833650454595"
 
 # ------------------------------------------------------------------------------------------------------------
 # 6. Best-use tracks                                                               (anything in partner_tracks)
@@ -143,7 +143,7 @@ partner:
 # ------------------------------------------------------------------------------------------------------------
 # 7. Which submission is judged, and the rest                                                   (every track)
 # ------------------------------------------------------------------------------------------------------------
-final_review: false
+final_review: true
 trajectories:
   - "competition/trajectories/antigravity-session.jsonl.gz"
 builds_on: []
