@@ -5,7 +5,7 @@
 - Base: `Qwen/Qwen3-4B-Instruct-2507`
 - Checkpoint: `okkkk3/halo-frugal-qwen3-4b-grpo-v5`
 
-[Public report and examples](https://whitecircle-hackathon.lovable.app/qwen)
+[Public report and examples](https://whitecircle-hackathon.lovable.app/qwen) · [Post on X](https://x.com/olegkhomenko_/status/2132380833650454595)
 
 ## What changed and why
 
