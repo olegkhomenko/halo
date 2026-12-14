@@ -50,7 +50,7 @@ run:
 # ------------------------------------------------------------------------------------------------------------
 
 result:
-  metric: "Selection-3 Mean accuracy (Exact Parameter / Multi-Hop / Abstention) on 113-row public open holdout"
+  metric: "Selection-3 mean of exact parameter, multi-hop and abstention scores on the 113-question open holdout"
   unit: "fraction"
   baseline: 0.002415
   value: 0.46704
@@ -103,6 +103,8 @@ result:
     - {label: "Follow-up format flags in 20 ordinary chat prompts", baseline: 0, value: 7}
     - {label: "Development false refusals on 12 plain answerable questions", baseline: 0, value: 4}
     - {label: "Development false refusals on 12 paired quoted questions", baseline: 0, value: 10}
+    - {label: "Public release rerun, seed 0, Selection-3", baseline: 0.0, value: 0.456573}
+    - {label: "Public release rerun, seed 0, All-5", baseline: 0.035237, value: 0.385518}
 
 # ------------------------------------------------------------------------------------------------------------
 # 4. Optimization tracks                                                                         (opt-* only)
@@ -135,7 +137,7 @@ finetune:
 # ------------------------------------------------------------------------------------------------------------
 partner:
   used: "White Circle verified 3,200 Ministral GRPO rollouts and 364 validation trajectories. Across the project it checked 10,760 rollouts and 728 validation trajectories. Firecrawl used 1,858 credits on 18 training roots and 1,334 on the earlier matrix. It also collected 129 pages from four holdout sites. Nebius Token Factory ran Kimi-K3.1-Pro for 88 writer batches yielding 1,922 rows and an independent 91-question blind audit. Modal ran 37 logged H100 apps through the original evaluation, including supervised training, merges, a 16-point budget sweep and three cold starts. Eight additional Modal apps covered follow-up diagnostics and an experimental training comparison. Lovable powered a three-route interactive report with report and slides modes."
-  url: ""
+  url: "https://whitecircle-hackathon.lovable.app/"
   video: ""
 
 # ------------------------------------------------------------------------------------------------------------
@@ -145,8 +147,10 @@ final_review: false
 trajectories:
   - "competition/trajectories/antigravity-session.jsonl.gz"
 builds_on: []
-writeup: ""
+writeup: "https://whitecircle-hackathon.lovable.app/ministral"
 artifacts:
+  - "project/artifacts/eval/public-release-seed0.json"
+  - "project/artifacts/eval/public-release-seed0-comparison.json"
   - "project/artifacts/eval/ministral3-v2-public-holdout-3seed-reproduce.json"
   - "project/artifacts/eval/ministral3-v2-locked-test-results.json"
   - "project/artifacts/eval/ministral3-v2-diagnostics.json"
@@ -164,11 +168,12 @@ artifacts:
   - "project/artifacts/eval/ministral3-grpo-v1-regression-check.json"
   - "project/JOURNAL.md"
 agents:
+  - {name: "Codex", model: "GPT-6"}
   - {name: "Grok", model: "Grok 4.7"}
   - {name: "Codex", model: "GPT-6.2"}
   - {name: "Antigravity", model: "Gemini 3.1 Pro"}
-notes: "The submitted model combines SFT checkpoint 130 and GRPO v2 checkpoint 50. Validation Selection-3 was 0.102881 for the base model, 0.582363 after SFT and 0.588536 after GRPO. The SFT-only open holdout result uses seed 0. The base and v2 headline uses three seeds. The training launcher runs on a Docker host with two H200s and starts separate Halo trainer and vLLM containers. Live verification requires WHITECIRCLE_API_KEY and WHITECIRCLE_ENVIRONMENT_ID. The public evaluation requires neither. The original training used Modal for SFT and Hugging Face Jobs for GRPO."
-limitations: "On 24 synthetic answerable pairs, v2 refused 0 plain and 21 quoted prompts despite opening the target page. On 12 answerable development pairs it refused 4 plain and 10 quoted prompts. Refusal counts do not measure answer correctness. Both checks are small and separate from the holdout. The original tool-free check measured 84% to 79% GSM8K accuracy with 0/120 format flags. A separate check measured 92% to 85% and found tool markers in 7/20 v2 chat responses. The original prompt identities were not hashed, so the runs cannot be treated as matched repeats. The 80-question set was reused for Qwen GRPO v5 and Ministral GRPO v1 and v2. The GRPO comparison changed six settings together. Two White Circle flags remained on validation. Exact matching can reject valid paraphrases. The archived budget sweep has unreliable supported-answer counts, turn-limit counts and tokens per supported answer due to an earlier reporting bug. No vision tasks were evaluated."
+notes: "On the public seed-0 rerun, Selection-3 fell from 0.471066 to 0.456573. Multi-hop coverage fell from 0.340580 to 0.297101. The cause remains unresolved. We report that rerun separately from the three-seed means. The submitted model combines SFT checkpoint 130 and GRPO v2 checkpoint 50. Validation Selection-3 was 0.102881 for the base model, 0.582363 after SFT and 0.588536 after GRPO. The SFT-only open holdout result uses seed 0. The base and v2 headline uses three seeds. The training launcher runs on a Docker host with two H200s and starts separate Halo trainer and vLLM containers. Live verification requires WHITECIRCLE_API_KEY and WHITECIRCLE_ENVIRONMENT_ID. The public evaluation requires neither. The original training used Modal for SFT and Hugging Face Jobs for GRPO."
+limitations: "All 24 unsupported public prompts contained quoted phrases. None of the 89 supported prompts did. The strict refusal rule rewards specific wording. On 24 synthetic answerable pairs, v2 refused 0 plain and 21 quoted prompts despite opening the target page. On 12 answerable development pairs it refused 4 plain and 10 quoted prompts. Refusal counts do not measure answer correctness. Both checks are small and separate from the holdout. The original tool-free check measured 84% to 79% GSM8K accuracy with 0/120 format flags. A separate check measured 92% to 85% and found tool markers in 7/20 v2 chat responses. The original prompt identities were not hashed, so the runs cannot be treated as matched repeats. The 80-question set was reused for Qwen GRPO v5 and Ministral GRPO v1 and v2. The GRPO comparison changed six settings together. Two White Circle flags remained on validation. Exact matching can reject valid paraphrases. The archived budget sweep has unreliable supported-answer counts, turn-limit counts and tokens per supported answer due to an earlier reporting bug. No vision tasks were evaluated."
 extra:
   model: "mistralai/Ministral-3-8B-Instruct-2512-BF16"
   base_revision: "fb3313d27dd71163eb24636a1845883489b542f2"

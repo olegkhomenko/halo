@@ -1,0 +1,67 @@
+{
+  "job": "mistral",
+  "revision": "6208871bfb5e12a2a6f58bd029e75e7786bada67",
+  "source": "af4a3e77dcac6c7d4c3052b5579f3961cf7741a5",
+  "dataset": "769fcb212db11850da86ff297d7c701594eafcef",
+  "summary": {
+    "results": [
+      {
+        "label": "base",
+        "checkpoint": "mistralai/Ministral-3-8B-Instruct-2512-BF16",
+        "seed": 0,
+        "questions": 113,
+        "sel3_mean": 0.0,
+        "all5_mean": 0.035237,
+        "exact_parameter": 0.0,
+        "multi_hop": 0.0,
+        "abstention_accuracy": 0.0,
+        "citation_precision": 0.14392723381487427,
+        "troubleshooting": 0.03225806451612903,
+        "total_tokens": 25328,
+        "tool_calls": 366,
+        "malformed_calls": 0,
+        "turn_limit_hits": 38,
+        "supported_answers": 18,
+        "tokens_per_supported": 1407.1,
+        "wall_time_s": 688.85,
+        "hardware": "NVIDIA H100 80GB HBM3",
+        "report_path": "/tmp/halo-frugal-public-eval/base-seed0.json"
+      },
+      {
+        "label": "candidate",
+        "checkpoint": "okkkk3/halo-frugal-ministral3-8b-grpo-v2",
+        "seed": 0,
+        "questions": 113,
+        "sel3_mean": 0.456573,
+        "all5_mean": 0.385518,
+        "exact_parameter": 0.11428571428571428,
+        "multi_hop": 0.2971014492753623,
+        "abstention_accuracy": 0.9583333333333334,
+        "citation_precision": 0.4288389513108614,
+        "troubleshooting": 0.12903225806451613,
+        "total_tokens": 22276,
+        "tool_calls": 309,
+        "malformed_calls": 0,
+        "turn_limit_hits": 5,
+        "supported_answers": 46,
+        "tokens_per_supported": 484.3,
+        "wall_time_s": 489.71,
+        "hardware": "NVIDIA H100 80GB HBM3",
+        "report_path": "/tmp/halo-frugal-public-eval/candidate-seed0.json"
+      }
+    ]
+  },
+  "hashes": {
+    "eval/fresh_holdout/manifest.json": "672c968204126939dbf22845602a77c7f0cd7ce2cfae214b6901655b27d547be",
+    "eval/fresh_holdout/val.jsonl": "bbcff703c7b71bbd9e4d19b45cf75262e260095e30ab144505435b425b1a2fde",
+    "eval/fresh_holdout/index/val/bm25.json": "30b8807b0696358d47ac05603e6c622a4cfe38b1d2df8b2f9b918f12cc2a346f",
+    "eval/fresh_holdout/index/val/documents.json": "9baae9aecefba0716adeceda6cf96e3bd79dc0341407814dbb242c107e1406f3",
+    "eval/fresh_holdout/index/val/hybrid.json": "89d8f0fc0b69d6c7769b386259007a2248d4025a906fbd3cf2b0b9f3c33320ec"
+  },
+  "snapshots": [
+    "6208871bfb5e12a2a6f58bd029e75e7786bada67",
+    "fb3313d27dd71163eb24636a1845883489b542f2"
+  ],
+  "hardware": "NVIDIA H100 80GB HBM3, 81089, 0",
+  "elapsed_s": 1247.37
+}

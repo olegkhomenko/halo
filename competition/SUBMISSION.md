@@ -7,6 +7,8 @@
 - Model: `mistralai/Ministral-3-8B-Instruct-2512-BF16`
 - Checkpoint: `okkkk3/halo-frugal-ministral3-8b-grpo-v2`
 
+[Public report and examples](https://whitecircle-hackathon.lovable.app/ministral)
+
 ## What changed and why
 
 The base model never abstained on the open holdout when the docs lacked an answer.
@@ -31,7 +33,11 @@ parameter answers, multi-hop answers and correct abstentions.
 
 ## Limits
 
-Abstention improved most. Exact parameter accuracy remained low. In a separate
+The [public rerun](../project/artifacts/eval/public-release-seed0-comparison.json) scored
+0.456573 at seed 0, down from 0.471066 as multi-hop coverage fell. We kept it separate.
+All unsupported holdout prompts contained quoted phrases. No supported prompt did.
+Abstention improved most under a strict wording rule. Exact parameter accuracy
+remained low at 11.43%. In a separate
 [paired diagnostic](../project/artifacts/eval/ministral3-v2-diagnostics.json), v2 refused
 4 of 12 answerable questions without quotes and 10 with quotes. On a separate tool-free
 check, GSM8K accuracy fell from 92% to 85% and v2 emitted tool markers in 7 of 20 chat
